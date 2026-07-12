@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ISMS — Intelligent Sustainable Mining System</title>
+<style>
+  :root{
+    --bg:#080F18; --bg2:#0B1622;
+    --panel:#0F1D2B; --panel-soft:#0D1A26;
+    --card:#152535; --card-hi:#1B2F42;
+    --border:#223850; --border-soft:#1A2C3F;
+    --ink:#EDF3FA; --ink-mid:#9FB4C8; --ink-dim:#64798D;
+    --amber:#E8A33D; --amber-soft:#F0B257; --amber-dim:#3D2F18;
+    --red:#E5484D; --red-dim:#3A1A1C;
+    --teal:#2FCFC0; --teal-dim:#0E2B28;
+    --violet:#8B7FE8; --violet-dim:#231F40;
+    --green:#5FD37A;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);}
+  body{min-height:100vh;position:relative;}
+
+  /* ---------- AMBIENT BACKDROP ---------- */
+  .ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
+  .ambient::before{
+    content:"";position:absolute;inset:0;
+    background:
+      radial-gradient(ellipse 900px 600px at 12% -8%, rgba(232,163,61,0.10), transparent 60%),
+      radial-gradient(ellipse 1000px 700px at 105% 15%, rgba(47,207,192,0.08), transparent 60%),
+      radial-gradient(ellipse 800px 900px at 50% 115%, rgba(139,127,232,0.07), transparent 55%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+  }
+  .ambient::after{
+    content:"";position:absolute;inset:0;opacity:0.5;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0 1px, transparent 1px 3px);
+  }
+  .vignette{position:fixed;inset:0;z-index:1;pointer-events:none;
+    box-shadow:inset 0 0 220px rgba(0,0,0,0.55);}
+
+  .app{position:relative;z-index:2;display:flex;flex-direction:column;min-height:100vh;}
+
+  /* ---------- TOP BAR ---------- */
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:13px 24px;background:rgba(13,21,32,0.85);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border-soft);
+    position:sticky;top:0;z-index:50;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand img{width:38px;height:38px;flex:none;filter:drop-shadow(0 2px 6px rgba(232,163,61,0.25));}
+  .brand .name{font-weight:800;font-size:16px;letter-spacing:0.5px;}
+  .brand .sub{font-size:10.5px;color:var(--ink-dim);margin-top:1px;letter-spacing:1px;}
+  .top-right{display:flex;align-items:center;gap:16px;}
+  .clock{font-family:var(--mono);font-size:13px;color:var(--ink-mid);}
+  .sitepick{font-size:12px;color:var(--ink-mid);background:var(--card);border:1px solid var(--border);
+    padding:6px 11px;border-radius:7px;}
+  .statuspill{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;padding:7px 13px;border-radius:20px;letter-spacing:0.3px;}
+  .statuspill.ok{background:var(--teal-dim);color:var(--teal);box-shadow:0 0 16px rgba(47,207,192,0.12);}
+  .statuspill.crit{background:var(--red-dim);color:var(--red);box-shadow:0 0 16px rgba(229,72,77,0.18);}
+  .statuspill .dot{width:7px;height:7px;border-radius:50%;background:currentColor;
+    animation:pulse 2s infinite;}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 currentColor;opacity:1;}70%{box-shadow:0 0 0 7px transparent;opacity:0.4;}100%{box-shadow:0 0 0 0 transparent;opacity:1;}}
+
+  /* ---------- LAYOUT ---------- */
+  .main{flex:1;display:grid;grid-template-columns:308px 1fr 322px;gap:14px;padding:16px 16px 0;}
+  @media (max-width: 1180px){.main{grid-template-columns:1fr;}}
+
+  .panel-title{font-size:11.5px;font-weight:700;letter-spacing:1.2px;color:var(--ink-dim);text-transform:uppercase;margin:2px 2px 10px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+  .panel-title span:first-child{flex:1;min-width:0;}
+  .panel-title .count{font-family:var(--mono);color:var(--amber-soft);font-weight:700;flex:none;font-size:10.5px;background:var(--amber-dim);padding:2px 7px;border-radius:4px;letter-spacing:0.4px;}
+
+  /* ---------- LEFT: AGENTS ---------- */
+  .agents-col{display:flex;flex-direction:column;gap:9px;padding-right:2px;}
+  .agent-card{
+    background:linear-gradient(155deg, var(--card), var(--panel-soft));border:1px solid var(--border-soft);border-radius:10px;padding:11px 13px;
+    cursor:pointer;transition:border-color .15s, background .15s, transform .12s;position:relative;
+  }
+  .agent-card:hover{border-color:var(--border);transform:translateX(2px);}
+  .agent-card.active{border-color:var(--amber);}
+  .agent-card.is-new::after{
+    content:"NEW";position:absolute;top:-7px;right:10px;background:var(--violet);color:#fff;
+    font-size:8.5px;font-weight:800;letter-spacing:0.5px;padding:2px 6px;border-radius:4px;
+  }
+  .agent-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;gap:6px;}
+  .agent-codename{font-family:var(--mono);font-size:10px;color:var(--amber-soft);font-weight:700;letter-spacing:0.5px;}
+  .agent-name{font-size:12.5px;font-weight:700;line-height:1.3;}
+  .agent-state{font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:0.4px;padding:2px 6px;border-radius:4px;flex:none;}
+  .agent-state.nominal{background:var(--teal-dim);color:var(--teal);}
+  .agent-state.watch{background:var(--amber-dim);color:var(--amber);}
+  .agent-state.alert{background:var(--red-dim);color:var(--red);}
+  .agent-desc{font-size:11px;color:var(--ink-dim);line-height:1.4;}
+  .agent-metric{font-family:var(--mono);font-size:10.5px;color:var(--ink-mid);margin-top:6px;display:flex;justify-content:space-between;border-top:1px solid var(--border-soft);padding-top:6px;}
+
+  /* ---------- CENTER ---------- */
+  .center-col{display:flex;flex-direction:column;gap:14px;min-width:0;}
+  .risk-banner{
+    background:linear-gradient(180deg, var(--card-hi), var(--panel-soft));border:1px solid var(--border);
+    border-radius:12px;padding:16px 18px;display:flex;align-items:center;gap:16px;
+    box-shadow:0 8px 30px rgba(0,0,0,0.25);
+  }
+  .risk-banner.crit{border-color:var(--red);background:linear-gradient(180deg,#2A1316,var(--panel-soft));}
+  .risk-score-ring{width:64px;height:64px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-weight:800;font-size:18px;border:4px solid var(--teal);color:var(--teal);
+    box-shadow:0 0 22px rgba(47,207,192,0.25);background:rgba(47,207,192,0.04);}
+  .risk-score-ring.crit{border-color:var(--red);color:var(--red);box-shadow:0 0 22px rgba(229,72,77,0.3);background:rgba(229,72,77,0.06);}
+  .risk-banner-text .label{font-size:10.5px;color:var(--ink-dim);letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;}
+  .risk-banner-text .headline{font-size:16px;font-weight:700;}
+  .risk-banner-text .sub{font-size:12px;color:var(--ink-mid);margin-top:3px;}
+  .scenario-btn{
+    margin-left:auto;background:linear-gradient(135deg,#EB5458,var(--red));color:#fff;border:none;border-radius:8px;padding:11px 17px;
+    font-size:12.5px;font-weight:700;cursor:pointer;flex:none;letter-spacing:0.3px;box-shadow:0 4px 14px rgba(229,72,77,0.3);
+    transition:transform .12s, box-shadow .12s;
+  }
+  .scenario-btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(229,72,77,0.4);}
+  .scenario-btn:disabled{background:var(--border);color:var(--ink-dim);cursor:not-allowed;box-shadow:none;}
+  .reset-btn{
+    background:transparent;color:var(--ink-mid);border:1px solid var(--border);border-radius:8px;padding:11px 15px;
+    font-size:12px;font-weight:600;cursor:pointer;flex:none;margin-left:8px;transition:border-color .12s, color .12s;
+  }
+  .reset-btn:hover{border-color:var(--ink-mid);color:var(--ink);}
+
+  .correlation-panel{
+    background:linear-gradient(165deg, var(--panel), var(--panel-soft));border:1px solid var(--border-soft);border-radius:12px;padding:18px;flex:1;
+    display:flex;flex-direction:column;min-height:300px;box-shadow:0 8px 30px rgba(0,0,0,0.2);
+  }
+  .corr-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;}
+  .corr-head h2{font-size:14px;margin:0;font-weight:700;}
+  .corr-head .hint{font-size:11px;color:var(--ink-dim);font-family:var(--mono);}
+  .corr-stage{flex:1;position:relative;}
+  .factor-row{display:flex;gap:10px;margin-bottom:14px;}
+  .factor{
+    flex:1;background:var(--card);border:1px solid var(--border-soft);border-radius:9px;padding:11px 12px;
+    position:relative;transition:border-color .3s, background .3s;
+  }
+  .factor.linked{border-color:var(--amber);background:var(--amber-dim);box-shadow:0 0 18px rgba(232,163,61,0.15);}
+  .factor.linked.crit{border-color:var(--red);background:var(--red-dim);box-shadow:0 0 18px rgba(229,72,77,0.2);}
+  .factor .ftitle{font-size:11.5px;font-weight:700;margin-bottom:4px;}
+  .factor .fval{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--ink);}
+  .factor .funit{font-family:var(--mono);font-size:10.5px;color:var(--ink-dim);margin-left:3px;}
+  .factor .fstatus{font-size:10px;color:var(--ink-dim);margin-top:5px;letter-spacing:0.3px;}
+  svg.connector{width:100%;height:54px;display:block;}
+
+  .fusion-card{
+    background:var(--card);border:1.5px dashed var(--border);border-radius:9px;padding:13px 14px;
+    text-align:center;transition:border-color .3s, background .3s, color .3s;
+  }
+  .fusion-card.active{border-color:var(--red);border-style:solid;background:var(--red-dim);box-shadow:0 0 24px rgba(229,72,77,0.18);}
+  .fusion-card .ftitle{font-size:12px;font-weight:700;color:var(--ink-mid);}
+  .fusion-card.active .ftitle{color:var(--red);}
+  .fusion-card .fdetail{font-size:11px;color:var(--ink-dim);margin-top:4px;}
+
+  /* ---------- TELEMETRY / DIAGNOSTICS BLOCK ---------- */
+  .telemetry-block{margin-top:22px;padding-top:18px;border-top:1px solid var(--border-soft);}
+
+  .bus-strip{
+    display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; padding:9px 12px;
+    background:rgba(255,255,255,0.02); border:1px solid var(--border-soft); border-radius:8px;
+    font-family:var(--mono); font-size:10px; color:var(--ink-dim);
+  }
+  .bus-tag{display:flex;align-items:center;gap:5px;padding:2px 8px;border-right:1px solid var(--border-soft);}
+  .bus-tag:last-child{border-right:none;}
+  .bus-tag .bus-dot{width:6px;height:6px;border-radius:50%;background:var(--teal);flex:none;box-shadow:0 0 5px rgba(47,207,192,0.6);}
+  .bus-tag .bus-dot.warn{background:var(--amber);box-shadow:0 0 5px rgba(232,163,61,0.6);}
+  .bus-tag b{color:var(--ink-mid);font-weight:700;}
+
+  .telemetry-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:6px;}
+  .telemetry-head span:first-child{font-size:12px;font-weight:700;color:var(--ink-mid);letter-spacing:0.4px;text-transform:uppercase;}
+  .telemetry-nodecount{font-family:var(--mono);font-size:10px;color:var(--teal);text-transform:none;font-weight:700;margin-left:8px;letter-spacing:0;}
+  .telemetry-refresh{font-family:var(--mono);font-size:10.5px;color:var(--ink-dim);}
+  .telemetry-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;}
+  @media (max-width:1180px){.telemetry-grid{grid-template-columns:repeat(2,1fr);}}
+  .telemetry-cell{background:var(--card);border:1px solid var(--border-soft);border-radius:9px;padding:11px 13px;position:relative;}
+  .telemetry-cell .tc-tagrow{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+  .telemetry-cell .tc-label{font-size:10.5px;color:var(--ink-dim);letter-spacing:0.2px;}
+  .telemetry-cell .tc-tagid{font-family:var(--mono);font-size:9px;color:var(--ink-dim);opacity:0.75;}
+  .telemetry-cell .tc-quality{width:6px;height:6px;border-radius:50%;background:var(--teal);flex:none;}
+  .telemetry-cell .tc-quality.degraded{background:var(--amber);}
+  .telemetry-cell .tc-val{font-family:var(--mono);font-size:17px;font-weight:700;color:var(--ink);}
+  .telemetry-cell .tc-unit{font-size:10.5px;color:var(--ink-dim);margin-left:3px;font-weight:600;}
+  .telemetry-cell .tc-delta{font-family:var(--mono);font-size:10px;margin-top:4px;}
+  .tc-delta.up{color:var(--amber);}
+  .tc-delta.down{color:var(--teal);}
+  .tc-delta.flat{color:var(--ink-dim);}
+
+  .diag-head{font-size:12px;font-weight:700;color:var(--ink-mid);letter-spacing:0.4px;text-transform:uppercase;margin-bottom:12px;}
+  .diag-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;}
+  @media (max-width:1180px){.diag-grid{grid-template-columns:repeat(2,1fr);}}
+  .diag-cell{display:flex;flex-direction:column;gap:6px;}
+  .diag-cell .dc-label{font-size:10.5px;color:var(--ink-dim);}
+  .diag-cell .dc-val{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--tealLight,var(--teal));}
+  .diag-bar{height:5px;border-radius:3px;background:rgba(255,255,255,0.06);overflow:hidden;}
+  .diag-bar-fill{height:100%;border-radius:3px;background:var(--teal);}
+
+  .spark-row{}
+  .spark-label-row{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:6px;}
+  .spark-label{font-size:11px;color:var(--ink-dim);}
+  .spark-tag{font-family:var(--mono);font-size:10px;color:var(--ink-dim);opacity:0.8;}
+  .spark-svg{width:100%;height:60px;display:block;}
+
+  .log-panel{
+    background:linear-gradient(165deg, var(--panel), var(--panel-soft));border:1px solid var(--border-soft);border-radius:12px;padding:16px 18px;
+    max-height:230px;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,0.2);
+  }
+  .log-row{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border-soft);font-size:12px;}
+  .log-row:last-child{border-bottom:none;}
+  .log-time{font-family:var(--mono);color:var(--ink-dim);flex:none;width:64px;}
+  .log-tag{flex:none;font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:4px;height:fit-content;letter-spacing:0.3px;}
+  .log-tag.info{background:var(--teal-dim);color:var(--teal);}
+  .log-tag.warn{background:var(--amber-dim);color:var(--amber);}
+  .log-tag.crit{background:var(--red-dim);color:var(--red);}
+  .log-text{color:var(--ink-mid);}
+
+  /* ---------- RIGHT ---------- */
+  .right-col{display:flex;flex-direction:column;gap:14px;}
+  .map-panel{background:linear-gradient(165deg, var(--panel), var(--panel-soft));border:1px solid var(--border-soft);border-radius:12px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,0.2);}
+  .map-grid{
+    position:relative;height:222px;border-radius:8px;background:
+      repeating-linear-gradient(0deg, var(--border-soft) 0 1px, transparent 1px 30px),
+      repeating-linear-gradient(90deg, var(--border-soft) 0 1px, transparent 1px 30px),
+      radial-gradient(ellipse at 50% 0%, rgba(47,207,192,0.05), transparent 70%),
+      var(--card);
+    overflow:hidden;
+  }
+  .zone{position:absolute;border-radius:6px;display:flex;align-items:center;justify-content:center;
+    font-size:9.5px;font-weight:700;letter-spacing:0.3px;color:var(--ink-mid);border:1px solid var(--border);}
+  .zone.z-ok{background:rgba(47,207,192,0.08);}
+  .zone.z-watch{background:rgba(232,163,61,0.18);border-color:var(--amber);color:var(--amber);}
+  .zone.z-crit{background:rgba(229,72,77,0.22);border-color:var(--red);color:var(--red);}
+  .worker-dot{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--teal);
+    box-shadow:0 0 0 3px rgba(47,207,192,0.25);}
+  .fleet-dot{position:absolute;width:10px;height:10px;border-radius:3px;background:var(--violet);
+    box-shadow:0 0 0 3px rgba(139,127,232,0.25);}
+
+  .permits-panel{background:linear-gradient(165deg, var(--panel), var(--panel-soft));border:1px solid var(--border-soft);border-radius:12px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,0.2);}
+  .permit-row{
+    display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border-soft);
+  }
+  .permit-row:last-child{border-bottom:none;}
+  .permit-id{font-family:var(--mono);font-size:11px;color:var(--ink-dim);}
+  .permit-type{font-size:12px;font-weight:600;margin-top:2px;}
+  .permit-flag{font-size:9.5px;font-weight:700;padding:3px 7px;border-radius:4px;letter-spacing:0.3px;}
+  .permit-flag.clear{background:var(--teal-dim);color:var(--teal);}
+  .permit-flag.review{background:var(--red-dim);color:var(--red);}
+
+  .compliance-panel{background:linear-gradient(165deg, var(--panel), var(--panel-soft));border:1px solid var(--border-soft);border-radius:12px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,0.2);}
+  .comp-row{display:flex;justify-content:space-between;font-size:12px;padding:6px 0;color:var(--ink-mid);}
+  .comp-row b{color:var(--ink);font-weight:600;font-family:var(--mono);}
+  .comp-bar{height:6px;border-radius:3px;background:var(--card);margin-top:3px;overflow:hidden;}
+  .comp-bar-fill{height:100%;border-radius:3px;transition:width .4s;}
+
+  .vitals-panel{background:linear-gradient(165deg, var(--panel), var(--panel-soft));border:1px solid var(--border-soft);border-radius:12px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,0.2);}
+  .vital-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border-soft);font-size:12px;}
+  .vital-row:last-child{border-bottom:none;}
+  .vital-worker{font-weight:600;}
+  .vital-id{font-family:var(--mono);font-size:10px;color:var(--ink-dim);}
+  .vital-reading{font-family:var(--mono);font-size:12px;font-weight:700;}
+  .vital-reading.ok{color:var(--teal);}
+  .vital-reading.watch{color:var(--amber);}
+
+  /* ---------- DRILLDOWN MODAL ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(3,7,12,0.75);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;z-index:200;padding:20px;}
+  .overlay.show{display:flex;}
+  .modal{background:linear-gradient(165deg, var(--panel), var(--panel-soft));border:1px solid var(--border);border-radius:14px;max-width:580px;width:100%;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,0.5);}
+  .modal-codename{font-family:var(--mono);font-size:11px;color:var(--amber-soft);font-weight:700;letter-spacing:1px;margin-bottom:2px;}
+  .modal h3{margin:0 0 4px;font-size:18px;}
+  .modal .modal-sub{font-size:12px;color:var(--ink-dim);margin-bottom:16px;}
+  .modal-close{position:static;float:right;background:none;border:none;color:var(--ink-dim);font-size:20px;cursor:pointer;line-height:1;}
+  .modal p{font-size:13px;color:var(--ink-mid);line-height:1.6;}
+  .modal-section{margin-top:14px;padding-top:14px;border-top:1px solid var(--border-soft);}
+  .modal-section h4{font-size:11px;text-transform:uppercase;letter-spacing:0.8px;color:var(--ink-dim);margin:0 0 8px;}
+  .modal-precedent{font-size:11.5px;color:var(--teal);font-style:italic;margin-top:8px;}
+  .modal-launch-btn{width:100%;background:linear-gradient(135deg,var(--amber-soft),var(--amber));color:#2A1B05;border:none;border-radius:9px;padding:13px 18px;font-size:13.5px;font-weight:700;cursor:pointer;transition:transform .12s, box-shadow .12s;box-shadow:0 4px 14px rgba(232,163,61,0.25);}
+  .modal-launch-btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(232,163,61,0.35);}
+
+  footer.app-footer{text-align:center;font-size:11px;color:var(--ink-dim);padding:18px 0 16px;}
+
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+/* ============================================================
+   AGENT FULL-SCREEN VIEW STYLES
+   ============================================================ */
+
+#agentFullView {
+  position: fixed; inset: 0; z-index: 500;
+  background: linear-gradient(165deg, #0A1118, #0D1A26 60%, #0A1118);
+  display: none;
+  overflow-y: auto;
+  font-family: var(--sans);
+}
+#agentFullView.show { display: block; }
+#agentFullView::before {
+  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 900px 600px at 90% -10%, rgba(232,163,61,0.07), transparent 60%),
+    radial-gradient(ellipse 800px 700px at 5% 110%, rgba(47,207,192,0.06), transparent 60%);
+}
+
+.av-topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 28px; background: rgba(11, 19, 29, 0.92); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-soft);
+}
+.av-back {
+  background: var(--card); border: 1px solid var(--border); color: var(--ink);
+  font-size: 13px; font-weight: 600; padding: 9px 16px; border-radius: 8px; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.av-back:hover { border-color: var(--amber-soft); background: var(--card-hi); }
+
+.av-agent-id { display: flex; align-items: center; gap: 12px; }
+.av-codename {
+  font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--amber-soft);
+  background: var(--amber-dim); padding: 4px 10px; border-radius: 6px; letter-spacing: 0.5px;
+}
+.av-name { font-size: 16px; font-weight: 700; color: var(--ink); }
+
+.av-live-badge {
+  display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.5px; padding: 7px 13px; border-radius: 20px;
+  background: var(--red-dim); color: var(--red);
+}
+.av-live-badge.done { background: var(--teal-dim); color: var(--teal); }
+.av-live-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.6s infinite; }
+
+.av-body { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 28px 28px 60px; }
+
+.av-incident-card {
+  background: linear-gradient(160deg, #1F1A14, #16263A); border: 1px solid #4A3A1E;
+  border-radius: 14px; padding: 22px 26px; margin-bottom: 22px;
+  box-shadow: 0 10px 34px rgba(0,0,0,0.3);
+}
+.av-incident-label {
+  font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: var(--amber-soft);
+  margin-bottom: 10px;
+}
+.av-incident-title { font-size: 20px; font-weight: 700; color: var(--ink); margin-bottom: 6px; line-height: 1.3; }
+.av-incident-meta { font-size: 13px; color: var(--ink-mid); margin-bottom: 10px; }
+.av-incident-stat {
+  display: inline-block; font-family: var(--mono); font-size: 13px; font-weight: 700;
+  color: var(--red); background: var(--red-dim); padding: 5px 12px; border-radius: 6px; margin-bottom: 12px;
+}
+.av-incident-summary { font-size: 13.5px; color: var(--ink-mid); line-height: 1.6; }
+
+.av-sim-row { display: grid; grid-template-columns: 1fr 360px; gap: 16px; margin-bottom: 22px; }
+@media (max-width: 980px) { .av-sim-row { grid-template-columns: 1fr; } }
+
+.av-sim-panel, .av-log-panel {
+  background: linear-gradient(165deg, var(--panel), var(--panel-soft)); border: 1px solid var(--border-soft);
+  border-radius: 12px; padding: 18px; box-shadow: 0 8px 28px rgba(0,0,0,0.2);
+}
+.av-sim-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 14px;
+}
+.av-risk-badge {
+  font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: 0.5px;
+  padding: 4px 11px; border-radius: 6px; border: 1.5px solid var(--teal); color: var(--teal);
+  transition: color .3s, border-color .3s;
+}
+
+.av-stage { min-height: 280px; }
+.av-log-list { max-height: 340px; overflow-y: auto; min-height: 280px; }
+
+/* --- Gauge stage --- */
+.stage-gauges { display: flex; flex-direction: column; gap: 14px; }
+.gauge-card {
+  background: var(--card); border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px 16px;
+  transition: border-color .3s, background .3s;
+}
+.gauge-card.gauge-watch { border-color: var(--amber); background: var(--amber-dim); }
+.gauge-card.gauge-critical { border-color: var(--red); background: var(--red-dim); box-shadow: 0 0 20px rgba(229,72,77,0.18); }
+.gauge-label { font-size: 12.5px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+.gauge-val { font-family: var(--mono); font-size: 24px; font-weight: 800; color: var(--ink); }
+.gauge-unit { font-size: 13px; color: var(--ink-dim); margin-left: 4px; font-weight: 600; }
+.gauge-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.06); margin-top: 8px; overflow: hidden; }
+.gauge-bar-fill { height: 100%; border-radius: 4px; transition: width .5s ease, background .3s; }
+.gauge-fill-nominal { background: var(--teal); }
+.gauge-fill-watch { background: var(--amber); }
+.gauge-fill-critical { background: var(--red); }
+.gauge-thresh { font-family: var(--mono); font-size: 10px; color: var(--ink-dim); margin-top: 6px; }
+
+/* --- Zone / map stage --- */
+.stage-zonemap {
+  position: relative; height: 280px; border-radius: 10px;
+  background:
+    repeating-linear-gradient(0deg, var(--border-soft) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, var(--border-soft) 0 1px, transparent 1px 28px),
+    var(--card);
+  overflow: hidden;
+}
+.zonemap-zone {
+  position: absolute; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+  text-align: center; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; padding: 4px;
+  border: 1.5px solid var(--border); color: var(--ink-mid); transition: border-color .3s, background .3s, color .3s;
+}
+.zone-ok { background: rgba(47,207,192,0.07); }
+.zone-watch { background: rgba(232,163,61,0.18); border-color: var(--amber); color: var(--amber); }
+.zone-alert, .zone-critical { background: rgba(229,72,77,0.22); border-color: var(--red); color: var(--red); box-shadow: 0 0 16px rgba(229,72,77,0.2) inset; }
+.zonemap-mover {
+  position: absolute; transition: left 1.6s ease, top 1.6s ease;
+  width: 10px; height: 10px; border-radius: 50%;
+}
+.mover-worker { background: var(--teal); box-shadow: 0 0 0 3px rgba(47,207,192,0.25); }
+.mover-fleet { background: var(--violet); border-radius: 3px; width: 12px; height: 12px; box-shadow: 0 0 0 3px rgba(139,127,232,0.25); }
+
+/* --- Feed / document stage --- */
+.stage-feed { display: flex; flex-direction: column; gap: 10px; }
+.feed-card {
+  background: var(--card); border: 1px solid var(--border-soft); border-radius: 9px; padding: 12px 14px;
+  transition: border-color .3s, background .3s;
+}
+.feed-card.feed-matched { border-color: var(--amber); background: var(--amber-dim); }
+.feed-card-title { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+.feed-check { font-size: 10.5px; font-weight: 700; color: var(--amber-soft); margin-left: 6px; }
+.feed-card-tag { font-size: 11.5px; color: var(--ink-mid); margin-bottom: 4px; }
+.feed-card-date { font-family: var(--mono); font-size: 10px; color: var(--ink-dim); }
+
+/* --- Worker vitals stage --- */
+.stage-workers { display: flex; flex-direction: column; gap: 14px; }
+.worker-card { background: var(--card); border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px 16px; transition: border-color .3s, background .3s; }
+.worker-card.worker-watch { border-color: var(--amber); background: var(--amber-dim); }
+.worker-card.worker-critical { border-color: var(--red); background: var(--red-dim); box-shadow: 0 0 20px rgba(229,72,77,0.18); }
+.worker-card-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.worker-card-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+.worker-card-id { font-family: var(--mono); font-size: 10.5px; color: var(--ink-dim); margin-top: 2px; }
+.worker-card-val { font-family: var(--mono); font-size: 18px; font-weight: 800; color: var(--ink); }
+
+/* --- Response sequence stage (RAPID) --- */
+.stage-response { display: flex; flex-direction: column; gap: 4px; }
+.response-step { display: flex; gap: 14px; padding: 12px 4px; opacity: 0.4; transition: opacity .3s; }
+.response-step.response-active, .response-step.response-done { opacity: 1; }
+.response-step-num {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-weight: 800; font-size: 13px; background: var(--card); border: 2px solid var(--border);
+  color: var(--ink-dim); transition: all .3s;
+}
+.response-step.response-active .response-step-num { border-color: var(--red); color: var(--red); background: var(--red-dim); }
+.response-step.response-done .response-step-num { border-color: var(--green); color: var(--green); background: var(--teal-dim); }
+.response-step-label { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.response-step-detail { font-size: 11.5px; color: var(--ink-dim); margin-top: 3px; line-height: 1.4; }
+
+/* --- Solution card --- */
+.av-solution-card {
+  background: linear-gradient(160deg, #102B26, #16263A); border: 1.5px solid var(--teal);
+  border-radius: 14px; padding: 22px 26px; box-shadow: 0 10px 34px rgba(47,207,192,0.12);
+  opacity: 0; transform: translateY(8px); transition: opacity .4s, transform .4s; pointer-events: none;
+}
+.av-solution-card.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+.av-solution-head { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; color: var(--teal); margin-bottom: 6px; }
+.av-solution-icon {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--teal); color: #08201C;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; flex: none;
+}
+.av-solution-sub { font-size: 12px; color: var(--ink-dim); margin-bottom: 14px; font-style: italic; }
+.av-solution-list { margin: 0; padding-left: 20px; }
+.av-solution-list li { font-size: 13.5px; color: var(--ink); line-height: 1.6; margin-bottom: 10px; }
+.av-solution-list li:last-child { margin-bottom: 0; }
+
+.av-replay-row { display: flex; justify-content: center; margin-top: 24px; }
+.av-replay-btn {
+  background: var(--card); border: 1px solid var(--border); color: var(--ink-mid);
+  font-size: 13px; font-weight: 600; padding: 11px 22px; border-radius: 9px; cursor: pointer;
+  transition: border-color .15s, color .15s;
+}
+.av-replay-btn:hover { border-color: var(--teal); color: var(--teal); }
+
+</style>
+</head>
+<body>
+
+<div class="ambient"></div>
+<div class="vignette"></div>
+
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand">
+      <img src="data:image/png;base64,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" alt="ISMS logo">
+      <div>
+        <div class="name">ISMS</div>
+        <div class="sub">INTELLIGENT SUSTAINABLE MINING SYSTEM &middot; SAFETY CONSOLE</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="sitepick" id="siteLabel">Site: Demo Opencast Unit — Block 4</div>
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="statuspill ok" id="globalPill"><span class="dot"></span><span id="globalPillText">ALL AGENTS NOMINAL</span></div>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- LEFT: AGENTS -->
+    <div class="agents-col">
+      <div class="panel-title"><span>Nine-Agent Intelligence Layer</span><span class="count" id="agentCount">9 ACTIVE</span></div>
+      <div id="agentList"></div>
+    </div>
+
+    <!-- CENTER -->
+    <div class="center-col">
+      <div class="risk-banner" id="riskBanner">
+        <div class="risk-score-ring" id="riskRing">04</div>
+        <div class="risk-banner-text">
+          <div class="label">Current plant risk index</div>
+          <div class="headline" id="riskHeadline">Nominal — all correlated signals within tolerance</div>
+          <div class="sub" id="riskSub">AEGIS monitoring 5 live factors across Block 4</div>
+        </div>
+        <button class="scenario-btn" id="scenarioBtn">Run compound-risk scenario</button>
+        <button class="reset-btn" id="resetBtn">Reset</button>
+      </div>
+
+      <div class="correlation-panel">
+        <div class="corr-head">
+          <h2>AEGIS — Compound risk correlation</h2>
+          <span class="hint" id="corrHint">Each factor is independently within range</span>
+        </div>
+        <div class="corr-stage">
+          <div class="factor-row" id="factorRow"></div>
+          <svg class="connector" id="connectorSvg" viewBox="0 0 600 54" preserveAspectRatio="none"></svg>
+          <div class="fusion-card" id="fusionCard">
+            <div class="ftitle">Risk fusion &amp; decision layer</div>
+            <div class="fdetail" id="fusionDetail">No compound condition detected — system idle</div>
+          </div>
+
+          <div class="telemetry-block">
+            <div class="bus-strip" id="busStrip"></div>
+
+            <div class="telemetry-head">
+              <span>Plant telemetry &mdash; SCADA tag bridge <span class="telemetry-nodecount" id="nodeCount">42/42 nodes online</span></span>
+              <span class="telemetry-refresh">poll cycle <span id="telemetryClock">0s</span> &middot; last full sync 16:40:02 IST</span>
+            </div>
+            <div class="telemetry-grid" id="telemetryGrid"></div>
+
+            <div class="diag-head">AEGIS inference engine &mdash; runtime diagnostics</div>
+            <div class="diag-grid" id="diagGrid"></div>
+
+            <div class="spark-row">
+              <div class="spark-label-row">
+                <span class="spark-label">Composite risk index &middot; rolling 60 min &middot; &sigma;-band overlay</span>
+                <span class="spark-tag" id="sparkTag">n=30 samples &middot; 2s/sample</span>
+              </div>
+              <svg class="spark-svg" id="sparkSvg" viewBox="0 0 600 60" preserveAspectRatio="none"></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="log-panel">
+        <div class="panel-title" style="margin-bottom:8px;">Event &amp; incident log</div>
+        <div id="logList"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right-col">
+      <div class="map-panel">
+        <div class="panel-title">TerraView — Geospatial heatmap</div>
+        <div class="map-grid" id="mapGrid"></div>
+      </div>
+
+      <div class="vitals-panel">
+        <div class="panel-title">PulseGuard — Workforce vitals</div>
+        <div id="vitalsList"></div>
+      </div>
+
+      <div class="permits-panel">
+        <div class="panel-title">PermitGuard — Active permits</div>
+        <div id="permitList"></div>
+      </div>
+
+      <div class="compliance-panel">
+        <div class="panel-title">ComplyCore — Audit snapshot</div>
+        <div id="complianceList"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer class="app-footer">ISMS — Intelligent Sustainable Mining System &middot; simulated data for demonstration purposes &middot; Not connected to live plant systems</footer>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <button class="modal-close" id="modalClose">&times;</button>
+    <div class="modal-codename" id="modalCodename"></div>
+    <h3 id="modalTitle"></h3>
+    <div class="modal-sub" id="modalSub"></div>
+    <p id="modalBody"></p>
+    <div class="modal-section">
+      <h4>How this agent works</h4>
+      <p id="modalHow"></p>
+      <p class="modal-precedent" id="modalPrecedent"></p>
+    </div>
+    <div class="modal-section">
+      <button class="modal-launch-btn" id="modalLaunchBtn">Open full agent simulation &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<div id="agentFullView"></div>
+
+<script>
+(function(){
+
+  // ---------------- DATA MODEL ----------------
+  const AGENTS = [
+    { id:'aegis', code:'AEGIS', name:'Compound Risk Correlation Engine', state:'nominal',
+      desc:'Correlates gas, permits, maintenance & shift patterns.',
+      metricLabel:'Active correlations', metricVal:'3',
+      how:'Continuously runs a multi-agent correlation pass across every live data stream. Instead of comparing one reading to one threshold, it asks whether the current combination of conditions has historically preceded an incident — even when every individual reading looks fine on its own.',
+      precedent:'' },
+    { id:'terraview', code:'TERRAVIEW', name:'Geospatial Safety Heatmap', state:'nominal',
+      desc:'Live risk-zone overlay across the plant layout.',
+      metricLabel:'Workers tracked', metricVal:'18',
+      how:'Combines worker location data, hazard-area classification, and active permit overlaps into a single live map. Safety officers can see at a glance which physical zones currently carry elevated risk and who is inside them.',
+      precedent:'' },
+    { id:'sentinel', code:'SENTINEL', name:'Incident Pattern Intelligence', state:'nominal',
+      desc:'RAG search over near-miss & regulatory history.',
+      metricLabel:'Patterns surfaced (30d)', metricVal:'7',
+      how:'Uses retrieval-augmented generation over historical near-miss reports, past incidents, and OISD / Factory Act guidance to find recurring patterns that a single manual investigation would likely miss, then ranks them as prevention priorities.',
+      precedent:'' },
+    { id:'permitguard', code:'PERMITGUARD', name:'Digital Permit Intelligence', state:'watch',
+      desc:'Flags conflicting simultaneous operations.',
+      metricLabel:'Permits under review', metricVal:'1',
+      how:'Reads every active permit-to-work against real-time plant conditions. If a hot-work permit is approved near a zone with rising gas readings, or two incompatible activities overlap in time and space, this agent raises a flag before work begins — not after.',
+      precedent:'' },
+    { id:'rapid', code:'RAPID', name:'Emergency Response Orchestrator', state:'nominal',
+      desc:'Auto-evacuation, alerting & evidence capture.',
+      metricLabel:'Standby', metricVal:'READY',
+      how:'Sits dormant until the Risk Fusion layer confirms a critical trigger. On activation, it sequences evacuation alerts, notifies response teams across every channel, preserves the sensor data around the event, and drafts a preliminary regulatory-compliant incident report — compressing the chaotic first ten minutes into a coordinated response.',
+      precedent:'' },
+    { id:'complycore', code:'COMPLYCORE', name:'Quality & Compliance Audit', state:'nominal',
+      desc:'Checks procedures against OISD / DGMS / Factory Act.',
+      metricLabel:'Open deviations', metricVal:'2',
+      how:'Continuously compares safety procedures, inspection records, and statutory documentation against OISD, DGMS and Factory Act requirements, flagging gaps before a formal audit would catch them and auto-generating a corrective action workflow.',
+      precedent:'' },
+    { id:'pulseguard', code:'PULSEGUARD', name:'Workforce Fatigue & Vitals Intelligence', state:'watch', isNew:true,
+      desc:'Wearable EEG, heart-rate & gas telemetry per worker.',
+      metricLabel:'Workers monitored', metricVal:'14',
+      how:'Reads live data from wearable bands and smart PPE — EEG-based fatigue signals, heart rate, core temperature and personal gas exposure — and alerts supervisors when a worker shows early signs of fatigue or heat stress, before performance is affected.',
+      precedent:'Modeled on EEG fatigue-monitoring bands deployed in Australian coal mines, which recorded a 68% reduction in fatigue-alarm rates over one year (Mining Technology, 2024).' },
+    { id:'twinsight', code:'TWINSIGHT', name:'Digital Twin & GenAI Decision Support', state:'nominal', isNew:true,
+      desc:'Natural-language queries over a live plant digital twin.',
+      metricLabel:'Scenarios simulated (24h)', metricVal:'12',
+      how:'Maintains a continuously updated virtual replica of plant equipment and processes. Engineers and managers can ask plain-language questions — "what happens to throughput if Crusher 2 goes down for 4 hours?" — and get an answer generated directly from the live model.',
+      precedent:'Modeled on Rio Tinto and BHP digital twins of autonomous haulage and crushers/conveyors, with BHP layering generative AI on top so non-specialists can query the model in natural language (BHP Insights, 2025; Mining Technology, 2025).' },
+    { id:'haulsafe', code:'HAULSAFE', name:'Autonomous Fleet & Proximity Intelligence', state:'nominal', isNew:true,
+      desc:'GPS/LiDAR/radar tracking of autonomous & manual fleet.',
+      metricLabel:'Vehicles tracked', metricVal:'9',
+      how:'Tracks every autonomous and manually-driven vehicle on site using GPS, LiDAR and radar, and cross-references this against worker wearable locations to create dynamic exclusion zones — automatically slowing or halting equipment if a worker strays too close.',
+      precedent:'Modeled on Rio Tinto\u2019s AutoHaul autonomous trucks and trains, and on wearable-to-vehicle proximity systems that create dynamic safety zones around moving equipment (Leonida, E&MJ 2025; Future Bridge Mining, 2025).' },
+  ];
+
+  const BASE_FACTORS = [
+    { key:'gas', title:'Gas concentration — Zone C', unit:'ppm', base:18, status:'Within tolerance' },
+    { key:'permit', title:'Hot work permit — Platform 7', unit:'', base:'APPROVED', status:'Routine workflow', isText:true },
+    { key:'shift', title:'Shift changeover — Block 4', unit:'', base:'IN PROGRESS', status:'Scheduled event', isText:true },
+    { key:'maint', title:'Maintenance window — Pump 3', unit:'min', base:42, status:'Normal duration' },
+  ];
+  window.AGENTS = AGENTS;
+
+  const PERMITS = [
+    { id:'PTW-2291', type:'Hot Work — Platform 7', flag:'review' },
+    { id:'PTW-2288', type:'Confined Space — Tank 4', flag:'clear' },
+    { id:'PTW-2276', type:'Excavation — East Bench', flag:'clear' },
+    { id:'PTW-2270', type:'Electrical Isolation — Sub 2', flag:'clear' },
+  ];
+
+  const COMPLIANCE = [
+    { label:'DGMS reporting currency', pct:96 },
+    { label:'OISD inspection checklist', pct:88 },
+    { label:'Factory Act documentation', pct:91 },
+    { label:'PPE compliance (CCTV-verified)', pct:99 },
+  ];
+
+  const VITALS = [
+    { worker:'Operator — Platform 7', id:'W-1042', metric:'EEG fatigue index', val:'LOW', cls:'ok' },
+    { worker:'Driller — Bench 3', id:'W-1077', metric:'Heart rate', val:'88 bpm', cls:'ok' },
+    { worker:'Loader op — Tank Farm', id:'W-1103', metric:'Core temp', val:'37.4°C', cls:'ok' },
+    { worker:'Fitter — Pump House', id:'W-1129', metric:'Gas exposure', val:'NOMINAL', cls:'ok' },
+  ];
+
+  const ZONES = [
+    { x:5, y:8, w:120, h:70, label:'CRUSHER', cls:'z-ok' },
+    { x:140, y:8, w:110, h:70, label:'CONVEYOR A', cls:'z-ok' },
+    { x:5, y:90, w:90, h:70, label:'TANK FARM', cls:'z-watch' },
+    { x:105, y:90, w:145, h:70, label:'PLATFORM 7', cls:'z-watch' },
+  ];
+
+  let scenarioActive = false;
+  let logs = [];
+
+  // ---------------- RENDER: AGENTS ----------------
+  const agentListEl = document.getElementById('agentList');
+  function renderAgents(){
+    agentListEl.innerHTML = AGENTS.map(a => `
+      <div class="agent-card ${a.isNew?'is-new':''}" data-id="${a.id}">
+        <div class="agent-top">
+          <div>
+            <div class="agent-codename">${a.code}</div>
+            <div class="agent-name">${a.name}</div>
+          </div>
+          <div class="agent-state ${a.state}">${a.state.toUpperCase()}</div>
+        </div>
+        <div class="agent-desc">${a.desc}</div>
+        <div class="agent-metric"><span>${a.metricLabel}</span><span>${a.metricVal}</span></div>
+      </div>
+    `).join('');
+    agentListEl.querySelectorAll('.agent-card').forEach(card=>{
+      card.addEventListener('click', ()=> openModal(card.getAttribute('data-id')));
+    });
+  }
+
+  // ---------------- RENDER: MAP ----------------
+  const mapGrid = document.getElementById('mapGrid');
+  function renderMap(critical){
+    let html = '';
+    ZONES.forEach(z=>{
+      let cls = z.cls;
+      if(critical && z.label==='PLATFORM 7') cls = 'z-crit';
+      html += `<div class="zone ${cls}" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px;">${z.label}</div>`;
+    });
+    const positions = [[30,30],[60,45],[170,25],[200,55],[40,110],[80,130],[160,115],[220,140],[110,150],[20,150]];
+    positions.forEach(p=>{ html += `<div class="worker-dot" style="left:${p[0]}px;top:${p[1]}px;"></div>`; });
+    const fleet = [[20,20],[185,18],[55,115],[195,128]];
+    fleet.forEach(p=>{ html += `<div class="fleet-dot" style="left:${p[0]}px;top:${p[1]}px;"></div>`; });
+    mapGrid.innerHTML = html;
+  }
+
+  // ---------------- RENDER: PERMITS ----------------
+  const permitListEl = document.getElementById('permitList');
+  function renderPermits(critical){
+    permitListEl.innerHTML = PERMITS.map(p=>{
+      let flag = p.flag, label = flag === 'review' ? 'REVIEW' : 'CLEAR';
+      if(critical && p.id === 'PTW-2291'){ flag='review'; label='HOLD'; }
+      return `<div class="permit-row">
+        <div><div class="permit-type">${p.type}</div><div class="permit-id">${p.id}</div></div>
+        <div class="permit-flag ${flag}">${label}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ---------------- RENDER: COMPLIANCE ----------------
+  const complianceListEl = document.getElementById('complianceList');
+  function renderCompliance(){
+    complianceListEl.innerHTML = COMPLIANCE.map(c=>`
+      <div class="comp-row"><span>${c.label}</span><b>${c.pct}%</b></div>
+      <div class="comp-bar"><div class="comp-bar-fill" style="width:${c.pct}%; background:${c.pct>90?'var(--teal)':'var(--amber)'};"></div></div>
+    `).join('');
+  }
+
+  // ---------------- RENDER: VITALS ----------------
+  const vitalsListEl = document.getElementById('vitalsList');
+  function renderVitals(stressed){
+    vitalsListEl.innerHTML = VITALS.map((v,i)=>{
+      let val = v.val, cls = v.cls;
+      if(stressed && i===0){ val = 'ELEVATED'; cls = 'watch'; }
+      return `<div class="vital-row">
+        <div><div class="vital-worker">${v.worker}</div><div class="vital-id">${v.id} &middot; ${v.metric}</div></div>
+        <div class="vital-reading ${cls}">${val}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ---------------- RENDER: FACTORS + CONNECTOR ----------------
+  const factorRow = document.getElementById('factorRow');
+  const connectorSvg = document.getElementById('connectorSvg');
+  const fusionCard = document.getElementById('fusionCard');
+  const fusionDetail = document.getElementById('fusionDetail');
+  const corrHint = document.getElementById('corrHint');
+
+  function renderFactors(linkedSet, critSet){
+    factorRow.innerHTML = BASE_FACTORS.map((f,i)=>{
+      const linked = linkedSet.has(f.key);
+      const crit = critSet.has(f.key);
+      const val = f.isText ? f.base : (f.base + (linked? (f.key==='gas'?14:0) : 0));
+      return `<div class="factor ${linked?'linked':''} ${crit?'crit':''}" id="factor-${f.key}">
+        <div class="ftitle">${f.title}</div>
+        <div class="fval">${val}<span class="funit">${f.unit}</span></div>
+        <div class="fstatus">${linked ? (crit?'Elevated — correlated':'Drifting — under watch') : f.status}</div>
+      </div>`;
+    }).join('');
+    drawConnectors(linkedSet, critSet);
+  }
+
+  function drawConnectors(linkedSet, critSet){
+    const n = BASE_FACTORS.length;
+    const w = 600, h = 54;
+    const xs = BASE_FACTORS.map((f,i)=> (i+0.5)*(w/n) );
+    let svg = '';
+    const color = critSet.size ? '#E5484D' : '#E8A33D';
+    for(let i=0;i<n;i++){
+      for(let j=i+1;j<n;j++){
+        const a = BASE_FACTORS[i].key, b = BASE_FACTORS[j].key;
+        if(linkedSet.has(a) && linkedSet.has(b)){
+          svg += `<path d="M${xs[i]} 4 Q ${(xs[i]+xs[j])/2} ${h-4} ${xs[j]} 4" fill="none" stroke="${color}" stroke-width="2" opacity="0.85"/>`;
+        }
+      }
+    }
+    if(!svg){
+      svg = `<line x1="0" y1="27" x2="600" y2="27" stroke="#1A2C3F" stroke-width="1" stroke-dasharray="4 6"/>`;
+    }
+    connectorSvg.innerHTML = svg;
+  }
+
+  // ---------------- TELEMETRY / DIAGNOSTICS / SPARKLINE ----------------
+  const TELEMETRY_BASE = [
+    { key:'crusher', label:'Crusher load — Unit 2', tag:'SCD-2291', proto:'5s', unit:'t/h', base:842, range:18, decimals:0 },
+    { key:'belt', label:'Conveyor belt speed', tag:'ENC-1140', proto:'2s', unit:'m/s', base:3.4, range:0.15, decimals:2 },
+    { key:'pump', label:'Dewatering pump pressure', tag:'PRS-3387', proto:'5s', unit:'bar', base:6.1, range:0.3, decimals:1 },
+    { key:'ambient', label:'Ambient temperature', tag:'TMP-0042', proto:'10s', unit:'\u00b0C', base:31.5, range:1.2, decimals:1 },
+    { key:'humidity', label:'Relative humidity', tag:'HUM-0043', proto:'10s', unit:'%', base:58, range:4, decimals:0 },
+    { key:'power', label:'Substation load', tag:'PWR-7701', proto:'5s', unit:'MW', base:11.2, range:0.6, decimals:1 },
+    { key:'dust', label:'Particulate (PM10)', tag:'AQ-5512', proto:'15s', unit:'\u00b5g/m\u00b3', base:96, range:14, decimals:0 },
+    { key:'noise', label:'Ambient noise level', tag:'NSE-2208', proto:'10s', unit:'dB', base:74, range:3, decimals:0 },
+  ];
+  let telemetryPrev = {};
+  let telemetrySecondsAgo = 0;
+
+  const BUS_TAGS = [
+    { label:'OPC-UA', detail:'bridge nominal', warn:false },
+    { label:'Modbus TCP', detail:'4 RTUs paired', warn:false },
+    { label:'MQTT broker', detail:'QoS 1 \u00b7 0 dropped', warn:false },
+    { label:'Edge gateway', detail:'EG-04 \u00b7 12ms RTT', warn:false },
+    { label:'Historian sync', detail:'14,228 pts/min', warn:false },
+  ];
+  function renderBusStrip(){
+    const el = document.getElementById('busStrip');
+    if(!el) return;
+    el.innerHTML = BUS_TAGS.map(b=>`
+      <span class="bus-tag"><span class="bus-dot ${b.warn?'warn':''}"></span><b>${b.label}</b>&nbsp;${b.detail}</span>
+    `).join('');
+  }
+
+  function renderTelemetry(){
+    const grid = document.getElementById('telemetryGrid');
+    if(!grid) return;
+    let html = '';
+    TELEMETRY_BASE.forEach(t=>{
+      const jitter = (Math.random()*2 - 1) * t.range;
+      const val = +(t.base + jitter).toFixed(t.decimals);
+      const prev = telemetryPrev[t.key];
+      let deltaCls = 'flat', deltaTxt = '\u2014';
+      if(prev !== undefined){
+        const diff = +(val - prev).toFixed(t.decimals);
+        if(diff > 0){ deltaCls = 'up'; deltaTxt = '+' + diff + ' ' + t.unit; }
+        else if(diff < 0){ deltaCls = 'down'; deltaTxt = diff + ' ' + t.unit; }
+        else { deltaTxt = '\u00b10.0 ' + t.unit; }
+      }
+      telemetryPrev[t.key] = val;
+      const degraded = Math.random() < 0.06;
+      html += `<div class="telemetry-cell">
+        <div class="tc-tagrow">
+          <span class="tc-label">${t.label}</span>
+          <span class="tc-quality ${degraded?'degraded':''}" title="${degraded?'signal degraded':'signal nominal'}"></span>
+        </div>
+        <div class="tc-val">${val}<span class="tc-unit">${t.unit}</span></div>
+        <div class="tc-delta ${deltaCls}">${deltaTxt} &middot; ${t.tag} &middot; ${t.proto} poll</div>
+      </div>`;
+    });
+    grid.innerHTML = html;
+  }
+
+  const DIAG_BASE = [
+    { key:'latency', label:'Inference cycle time', val:()=> (180 + Math.random()*60).toFixed(0)+' ms', pct:()=> 70 + Math.random()*15 },
+    { key:'throughput', label:'Stream ingest rate', val:()=> (2400 + Math.random()*300).toFixed(0)+' pts/s', pct:()=> 60 + Math.random()*20 },
+    { key:'confidence', label:'AEGIS correlation confidence', val:()=> (94 + Math.random()*4).toFixed(1)+'%', pct:()=> 94 + Math.random()*4 },
+    { key:'drift', label:'Model drift score (7d)', val:()=> (0.8 + Math.random()*0.6).toFixed(2)+'\u03c3', pct:()=> 18 + Math.random()*6 },
+    { key:'queue', label:'NexusGraph write queue', val:()=> Math.floor(Math.random()*9)+' pending', pct:()=> 8 + Math.random()*10 },
+    { key:'watchdog', label:'Agent watchdog heartbeat', val:()=> '9/9 ack \u00b7 1s', pct:()=> 100 },
+    { key:'gc', label:'Edge buffer utilisation', val:()=> (12 + Math.random()*8).toFixed(0)+'%', pct:()=> 12 + Math.random()*8 },
+    { key:'uptime', label:'Platform uptime (30d)', val:()=> '99.97%', pct:()=> 99.9 },
+  ];
+
+  function renderDiagnostics(){
+    const grid = document.getElementById('diagGrid');
+    if(!grid) return;
+    let html = '';
+    DIAG_BASE.forEach(d=>{
+      const pct = Math.min(100, d.pct());
+      html += `<div class="diag-cell">
+        <div class="dc-label">${d.label}</div>
+        <div class="dc-val">${d.val()}</div>
+        <div class="diag-bar"><div class="diag-bar-fill" style="width:${pct}%"></div></div>
+      </div>`;
+    });
+    grid.innerHTML = html;
+  }
+
+  let riskHistory = Array.from({length:30}, ()=> 3 + Math.random()*4);
+  let riskSampleN = 30;
+  function pushRiskHistory(val){
+    riskHistory.push(val);
+    if(riskHistory.length > 30) riskHistory.shift();
+    riskSampleN = riskHistory.length;
+    const tagEl = document.getElementById('sparkTag');
+    if(tagEl) tagEl.textContent = 'n=' + riskSampleN + ' samples \u00b7 2s/sample';
+    renderSparkline();
+  }
+  function renderSparkline(){
+    const svg = document.getElementById('sparkSvg');
+    if(!svg) return;
+    const w = 600, h = 60, max = 100, min = 0;
+    const n = riskHistory.length;
+    const mean = riskHistory.reduce((a,b)=>a+b,0)/n;
+    const variance = riskHistory.reduce((a,b)=>a+Math.pow(b-mean,2),0)/n;
+    const sd = Math.sqrt(variance);
+    const pts = riskHistory.map((v,i)=>{
+      const x = (i/(n-1)) * w;
+      const y = h - ( (v-min)/(max-min) ) * h;
+      return [x,y];
+    });
+    const path = pts.map((p,i)=> (i===0? 'M':'L') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const last = riskHistory[riskHistory.length-1];
+    const lineColor = last >= 70 ? '#E5484D' : (last >= 35 ? '#E8A33D' : '#2FCFC0');
+    const areaPath = path + ` L ${w} ${h} L 0 ${h} Z`;
+    const bandTop = Math.max(0, h - ((mean+sd-min)/(max-min))*h);
+    const bandBot = Math.min(h, h - ((mean-sd-min)/(max-min))*h);
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${lineColor}" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="${lineColor}" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="${bandTop.toFixed(1)}" width="${w}" height="${(bandBot-bandTop).toFixed(1)}" fill="#FFFFFF" opacity="0.04"/>
+      <path d="${areaPath}" fill="url(#sparkGrad)" stroke="none"/>
+      <path d="${path}" fill="none" stroke="${lineColor}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    `;
+  }
+
+  function tickTelemetryClock(){
+    telemetrySecondsAgo += 1;
+    const el = document.getElementById('telemetryClock');
+    if(el) el.textContent = telemetrySecondsAgo + 's';
+  }
+  setInterval(()=>{ renderTelemetry(); telemetrySecondsAgo = 0; }, 4000);
+  setInterval(tickTelemetryClock, 1000);
+
+  // ---------------- RISK BANNER ----------------
+  const riskBanner = document.getElementById('riskBanner');
+  const riskRing = document.getElementById('riskRing');
+  const riskHeadline = document.getElementById('riskHeadline');
+  const riskSub = document.getElementById('riskSub');
+  const globalPill = document.getElementById('globalPill');
+  const globalPillText = document.getElementById('globalPillText');
+
+  function setRisk(level){
+    if(level === 'nominal'){
+      riskBanner.classList.remove('crit'); riskRing.classList.remove('crit');
+      riskRing.textContent = '04';
+      riskHeadline.textContent = 'Nominal — all correlated signals within tolerance';
+      riskSub.textContent = 'AEGIS monitoring 5 live factors across Block 4';
+      globalPill.classList.remove('crit'); globalPill.classList.add('ok');
+      globalPillText.textContent = 'ALL AGENTS NOMINAL';
+      pushRiskHistory(4 + Math.random()*3);
+    } else if(level === 'watch'){
+      riskBanner.classList.remove('crit'); riskRing.classList.remove('crit');
+      riskRing.textContent = '47';
+      riskHeadline.textContent = 'Elevated — two factors trending toward correlation';
+      riskSub.textContent = 'PermitGuard has flagged PTW-2291 for review';
+      pushRiskHistory(47);
+    } else if(level === 'critical'){
+      riskBanner.classList.add('crit'); riskRing.classList.add('crit');
+      riskRing.textContent = '92';
+      riskHeadline.textContent = 'Critical — compound risk condition confirmed';
+      riskSub.textContent = 'Hot work permit active within rising-gas zone during shift changeover';
+      globalPill.classList.remove('ok'); globalPill.classList.add('crit');
+      globalPillText.textContent = 'PRIORITY-1 ALERT ACTIVE';
+      pushRiskHistory(92);
+    } else if(level === 'resolved'){
+      riskBanner.classList.remove('crit'); riskRing.classList.remove('crit');
+      riskRing.textContent = '11';
+      riskHeadline.textContent = 'Resolved — RAPID stood down the trigger';
+      riskSub.textContent = 'Permit paused, gas re-checked, work rescheduled. Incident report drafted automatically.';
+      globalPill.classList.remove('crit'); globalPill.classList.add('ok');
+      pushRiskHistory(11);
+    }
+  }
+
+  // ---------------- LOG ----------------
+  const logListEl = document.getElementById('logList');
+  function addLog(tag, text){
+    const t = new Date();
+    const time = t.toLocaleTimeString('en-IN', {hour12:false});
+    logs.unshift({tag, text, time});
+    logs = logs.slice(0, 30);
+    renderLog();
+  }
+  function renderLog(){
+    logListEl.innerHTML = logs.map(l=>`
+      <div class="log-row">
+        <div class="log-time">${l.time}</div>
+        <div class="log-tag ${l.tag}">${l.tag.toUpperCase()}</div>
+        <div class="log-text">${l.text}</div>
+      </div>
+    `).join('');
+  }
+
+  // ---------------- AGENT STATE HELPERS ----------------
+  function setAgentState(id, state){
+    const a = AGENTS.find(x=>x.id===id);
+    if(a) a.state = state;
+    renderAgents();
+  }
+
+  // ---------------- MODAL ----------------
+  const overlay = document.getElementById('overlay');
+  const modalCodename = document.getElementById('modalCodename');
+  const modalTitle = document.getElementById('modalTitle');
+  const modalSub = document.getElementById('modalSub');
+  const modalBody = document.getElementById('modalBody');
+  const modalHow = document.getElementById('modalHow');
+  const modalPrecedent = document.getElementById('modalPrecedent');
+  let currentModalAgentId = null;
+  function openModal(id){
+    const a = AGENTS.find(x=>x.id===id);
+    if(!a) return;
+    currentModalAgentId = id;
+    modalCodename.textContent = a.code;
+    modalTitle.textContent = a.name;
+    modalSub.textContent = 'Status: ' + a.state.toUpperCase() + ' · ' + a.metricLabel + ': ' + a.metricVal;
+    modalBody.textContent = a.desc;
+    modalHow.textContent = a.how;
+    modalPrecedent.textContent = a.precedent ? ('Real-world precedent: ' + a.precedent) : '';
+    overlay.classList.add('show');
+  }
+  document.getElementById('modalClose').addEventListener('click', ()=> overlay.classList.remove('show'));
+  overlay.addEventListener('click', (e)=>{ if(e.target===overlay) overlay.classList.remove('show'); });
+  document.getElementById('modalLaunchBtn').addEventListener('click', ()=>{
+    if(currentModalAgentId && window.openAgentFullView){
+      window.openAgentFullView(currentModalAgentId);
+    }
+  });
+
+  // ---------------- SCENARIO SEQUENCE ----------------
+  const scenarioBtn = document.getElementById('scenarioBtn');
+  const resetBtn = document.getElementById('resetBtn');
+
+  const SCENARIO_STEPS = [
+    { t:0,    run:()=>{
+        corrHint.textContent = 'Gas sensor drifting above baseline — within tolerance, no alarm';
+        renderFactors(new Set(['gas']), new Set());
+        addLog('info', 'AEGIS: Gas sensor Zone C reading 8% above 24h baseline. No threshold breach.');
+      }},
+    { t:1800, run:()=>{
+        corrHint.textContent = 'Hot work permit approved nearby — routine on its own';
+        renderFactors(new Set(['gas','permit']), new Set());
+        addLog('info', 'PermitGuard: PTW-2291 (Hot Work, Platform 7) approved through standard workflow.');
+        setAgentState('permitguard', 'watch');
+      }},
+    { t:3400, run:()=>{
+        corrHint.textContent = 'Shift changeover beginning — a normal, expected daily event';
+        renderFactors(new Set(['gas','permit','shift']), new Set());
+        addLog('warn', 'TerraView: Shift changeover in progress, Block 4 — reduced on-floor supervision window.');
+        renderVitals(true);
+        setAgentState('pulseguard', 'watch');
+      }},
+    { t:5000, run:()=>{
+        corrHint.textContent = 'AEGIS: correlation threshold crossed';
+        renderFactors(new Set(['gas','permit','shift']), new Set(['gas','permit','shift']));
+        fusionCard.classList.add('active');
+        fusionDetail.textContent = 'Priority-1 alert raised — hot work + rising gas + reduced supervision';
+        setAgentState('aegis', 'alert');
+        setAgentState('permitguard', 'alert');
+        setRisk('critical');
+        renderMap(true);
+        renderPermits(true);
+        addLog('crit', 'AEGIS: COMPOUND RISK CONFIRMED — hot work permit active in rising-gas zone during shift changeover.');
+      }},
+    { t:6600, run:()=>{
+        setAgentState('rapid', 'alert');
+        addLog('crit', 'RAPID: Emergency Response Orchestrator triggered — evacuation alert sent to Platform 7 team.');
+      }},
+    { t:7600, run:()=>{
+        addLog('warn', 'HaulSafe: nearby autonomous fleet rerouted away from Platform 7 exclusion zone.');
+      }},
+    { t:8600, run:()=>{
+        addLog('warn', 'TwinSight: digital twin re-simulated Platform 7 scenario — drafted recommended hold duration of 45 minutes.');
+      }},
+    { t:9600, run:()=>{
+        addLog('warn', 'RAPID: preliminary DGMS-format incident report drafted automatically.');
+      }},
+    { t:10600, run:()=>{
+        setAgentState('rapid', 'nominal');
+        setAgentState('aegis', 'nominal');
+        setAgentState('permitguard', 'nominal');
+        setAgentState('pulseguard', 'nominal');
+        fusionCard.classList.remove('active');
+        fusionDetail.textContent = 'Trigger stood down — permit paused, condition resolved';
+        corrHint.textContent = 'Each factor is independently within range';
+        renderFactors(new Set(), new Set());
+        renderMap(false);
+        renderPermits(false);
+        renderVitals(false);
+        setRisk('resolved');
+        addLog('info', 'PTW-2291 paused by control room. Gas re-checked, work rescheduled. Incident avoided.');
+      }},
+    { t:12000, run:()=>{
+        setRisk('nominal');
+        scenarioActive = false;
+        scenarioBtn.disabled = false;
+        scenarioBtn.textContent = 'Run compound-risk scenario';
+      }},
+  ];
+
+  function runScenario(){
+    if(scenarioActive) return;
+    scenarioActive = true;
+    scenarioBtn.disabled = true;
+    scenarioBtn.textContent = 'Scenario running…';
+    addLog('info', 'Compound-risk demonstration scenario started.');
+    SCENARIO_STEPS.forEach(step=>{
+      setTimeout(step.run, step.t);
+    });
+  }
+
+  function resetAll(){
+    scenarioActive = false;
+    scenarioBtn.disabled = false;
+    scenarioBtn.textContent = 'Run compound-risk scenario';
+    AGENTS.forEach(a=> a.state = (a.id==='permitguard' || a.id==='pulseguard') ? 'watch' : 'nominal');
+    renderAgents();
+    fusionCard.classList.remove('active');
+    fusionDetail.textContent = 'No compound condition detected — system idle';
+    corrHint.textContent = 'Each factor is independently within range';
+    renderFactors(new Set(), new Set());
+    renderMap(false);
+    renderPermits(false);
+    renderVitals(false);
+    setRisk('nominal');
+    logs = [];
+    addLog('info', 'Console reset. All systems nominal.');
+  }
+
+  scenarioBtn.addEventListener('click', runScenario);
+  resetBtn.addEventListener('click', resetAll);
+
+  // ---------------- CLOCK ----------------
+  function tickClock(){
+    document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-IN', {hour12:false});
+  }
+  setInterval(tickClock, 1000); tickClock();
+
+  // ---------------- INIT ----------------
+  renderAgents();
+  renderMap(false);
+  renderPermits(false);
+  renderCompliance();
+  renderVitals(false);
+  renderFactors(new Set(), new Set());
+  renderBusStrip();
+  renderTelemetry();
+  renderDiagnostics();
+  renderSparkline();
+  setRisk('nominal');
+  addLog('info', 'ISMS console initialised. Monitoring 5 live factors across Block 4.');
+  addLog('info', 'ComplyCore: 2 open deviations carried over from last cycle.');
+
+})();
+
+</script>
+
+<script>
+// ============================================================
+// AGENT_CASES — full working sub-system data for each of the 9 agents
+// Each case is grounded in a real, documented Indian mining incident.
+// ============================================================
+
+const AGENT_CASES = {
+
+  // ---------------------------------------------------------
+  aegis: {
+    stageType: 'gauge',
+    incident: {
+      title: 'Compound gas-ignition risk during simultaneous operations',
+      location: 'Pattern grounded in Dhori Colliery disaster (1965, 268 deaths — India\u2019s deadliest mining accident) and the Mynsyngat rat-hole mine blast, East Jaintia Hills, Meghalaya (Feb 2025)',
+      stat: '92.3% of all Indian coal mine explosions (1900–2020) were triggered by methane gas',
+      summary: 'In the Meghalaya incident, a controlled blast in one pit ignited methane that had silently accumulated in an adjoining, connected pit — killing miners who had no warning the two workings were pneumatically linked. No single sensor in either pit alone showed a critical reading.'
+    },
+    gauges: [
+      { key: 'gas', label: 'Methane — Panel 7', unit: 'ppm', min: 0, max: 60, base: 22, warn: 35, crit: 48 },
+      { key: 'blast', label: 'Blast clearance — Panel 6', unit: 'min', min: 0, max: 60, base: 45, warn: 20, crit: 8, inverse: true },
+      { key: 'vent', label: 'Ventilation flow', unit: 'm³/s', min: 0, max: 20, base: 14, warn: 9, crit: 5, inverse: true },
+    ],
+    timeline: [
+      { t: 0, level: 'nominal', readouts: { gas: 22, blast: 45, vent: 14 }, log: 'AEGIS: Panel 7 methane at 22 ppm — within first-degree gassy seam tolerance.' },
+      { t: 2200, level: 'nominal', readouts: { gas: 27, blast: 32, vent: 12 }, log: 'AEGIS: Panel 6 blast scheduled in 32 min. Independently, this is routine.' },
+      { t: 4200, level: 'watch', readouts: { gas: 34, blast: 18, vent: 9 }, log: 'AEGIS: Ventilation flow dropping as blast-prep isolates a return airway. Gas climbing in tandem.' },
+      { t: 6200, level: 'alert', readouts: { gas: 41, blast: 8, vent: 7 }, log: 'AEGIS: CORRELATION DETECTED — Panel 7 and Panel 6 share a return airway. Blast in 8 min will drive gas-laden air directly toward Panel 7 workings.' },
+      { t: 8200, level: 'critical', readouts: { gas: 49, blast: 8, vent: 5 }, log: 'AEGIS: COMPOUND RISK CONFIRMED — methane has crossed the 45 ppm second-degree threshold inside the shared airway, 8 minutes before scheduled blast.' },
+    ],
+    solution: {
+      title: 'Auto-synthesized resolution',
+      points: [
+        'AEGIS automatically suspended the Panel 6 blast clearance and notified the blasting-in-charge and shift manager simultaneously — something the 1965 and 2025 incidents both lacked.',
+        'The shared-airway link between Panel 6 and Panel 7 was flagged permanently in the mine\u2019s ventilation knowledge graph, so future blast plans in either panel are auto-screened against the other.',
+        'Recommended action: re-route blast clearance through an independent return airway, or delay blast until Panel 7 methane drops below 25 ppm.',
+        'This is the precise failure mode of the Meghalaya rat-hole blast — pits assumed isolated were pneumatically connected. AEGIS treats airway connectivity as a standing risk factor, not a one-time assumption.'
+      ]
+    }
+  },
+
+  // ---------------------------------------------------------
+  terraview: {
+    stageType: 'zone',
+    incident: {
+      title: 'Overburden dump collapse despite visible warning signs',
+      location: 'Lalmatia coal mine, Godda district, Jharkhand — 29 December 2016',
+      stat: '23 workers killed, 5 bodies never recovered',
+      summary: 'Workers and a site supervisor repeatedly reported cracks and ground heaving on the 220-foot overburden dump for months. Management ordered a cosmetic patch-up and resumed work. A fresh crack reappeared after blasting on the morning of the collapse — and was again ignored before the dump gave way into the pit.'
+    },
+    zones: [
+      { id: 'dumpA', label: 'OB Dump — North Face', x: 10, y: 10, w: 140, h: 90, risk: 'ok' },
+      { id: 'dumpB', label: 'OB Dump — East Face (active crack)', x: 160, y: 10, w: 140, h: 90, risk: 'ok' },
+      { id: 'pit', label: 'Active Pit — Below Dump', x: 10, y: 115, w: 290, h: 80, risk: 'ok' },
+    ],
+    workers: [[40, 150], [90, 160], [230, 145], [260, 165]],
+    timeline: [
+      { t: 0, level: 'nominal', zoneRisk: { dumpA: 'ok', dumpB: 'ok', pit: 'ok' }, log: 'TerraView: Drone pass over OB dump — slope geometry within design envelope.' },
+      { t: 2200, level: 'watch', zoneRisk: { dumpA: 'ok', dumpB: 'watch', pit: 'ok' }, log: 'TerraView: East Face — 3cm of ground heaving detected near dump boundary since last scan, exceeding daily movement baseline.' },
+      { t: 4200, level: 'watch', zoneRisk: { dumpA: 'ok', dumpB: 'watch', pit: 'watch' }, log: 'TerraView: Peripheral crack lengthened to 11m after the 14:00 blast. 6 workers currently logged inside the pit below.' },
+      { t: 6200, level: 'alert', zoneRisk: { dumpA: 'watch', dumpB: 'alert', pit: 'alert' }, log: 'TerraView: Crack growth rate now exceeds the slope-failure precursor curve. Factor of safety estimate has fallen below 1.0.' },
+      { t: 8200, level: 'critical', zoneRisk: { dumpA: 'alert', dumpB: 'critical', pit: 'critical' }, log: 'TerraView: CRITICAL — dump face geometry matches pre-failure signature. Workers and equipment remain in the exposure zone below.' },
+    ],
+    solution: {
+      title: 'Auto-synthesized resolution',
+      points: [
+        'TerraView auto-escalated a mandatory pit evacuation the moment crack growth crossed the precursor curve — not after a verbal report that management could choose to ignore, as happened at Lalmatia.',
+        'A standing exclusion zone was drawn beneath the East Face dump and synced to every worker\u2019s location-tracking device, physically blocking re-entry until geotechnical sign-off.',
+        'The drone-measured crack-growth trend was attached to the alert as photographic and LiDAR evidence, removing any ambiguity about whether the risk was "cosmetic" or structural.',
+        'Recommended action: suspend dumping and blasting near the East Face, regrade the slope angle, and re-route the haul road until an independent slope-stability review confirms factor of safety above 1.3.'
+      ]
+    }
+  },
+
+  // ---------------------------------------------------------
+  sentinel: {
+    stageType: 'feed',
+    incident: {
+      title: 'Recurring roof-fall near-misses precede a fatal collapse',
+      location: 'Pattern grounded in Kakatiya Khani (KTK) coal mine, Bhupalpally, Telangana (SCCL) — April 2021',
+      stat: 'Roof & side falls caused 41% of all fatal accidents in Indian coal mines, 1973–2013 (2,285 deaths)',
+      summary: 'A roof collapse at KTK killed 2 workers. Investigations across similar Indian incidents repeatedly show that small, unreported "roof movement" near-misses occurred in the same panel weeks beforehand — but were never connected into a single pattern because each was logged separately and never compared.'
+    },
+    feedCards: [
+      { id: 'nm1', title: 'Near-miss log — Panel 4E', tag: 'Minor roof spall, no injury', date: '11 days ago', match: false },
+      { id: 'nm2', title: 'Maintenance note — Panel 4E', tag: 'Roof bolt re-tensioned, routine', date: '7 days ago', match: false },
+      { id: 'nm3', title: 'Near-miss log — Panel 4E', tag: 'Loose strata, cleared manually', date: '3 days ago', match: false },
+      { id: 'reg', title: 'DGMS Coal Mines Regulation 2017', tag: 'Mandates roof-bolting review after repeat strata movement in same panel', date: 'Regulatory corpus', match: false },
+    ],
+    timeline: [
+      { t: 0, level: 'nominal', matched: [], log: 'SENTINEL: Indexing routine near-miss and maintenance logs from Panel 4E.' },
+      { t: 2200, level: 'watch', matched: ['nm1'], log: 'SENTINEL: Retrieved near-miss nm1 — minor roof spall, 11 days ago, same panel.' },
+      { t: 4200, level: 'watch', matched: ['nm1', 'nm2'], log: 'SENTINEL: Cross-referencing maintenance note — roof bolt re-tension was reactive, not part of a scheduled program.' },
+      { t: 6200, level: 'alert', matched: ['nm1', 'nm2', 'nm3'], log: 'SENTINEL: PATTERN DETECTED — three independent roof-movement signals in Panel 4E within 11 days, a sequence matching pre-collapse patterns documented in DGMS strata-control guidance.' },
+      { t: 8200, level: 'critical', matched: ['nm1', 'nm2', 'nm3', 'reg'], log: 'SENTINEL: Regulatory match confirmed — Coal Mines Regulation 2017 requires an immediate strata review after repeat movement. No review has been logged for Panel 4E.' },
+    ],
+    solution: {
+      title: 'Auto-synthesized resolution',
+      points: [
+        'SENTINEL linked three previously isolated, individually "minor" log entries into a single escalating pattern — the exact connection that was missing before the KTK collapse.',
+        'A mandatory strata-control review was auto-generated and assigned to the ventilation/strata officer, citing the specific Coal Mines Regulation 2017 clause that was triggered.',
+        'Panel 4E was flagged amber on the TerraView heatmap so any new permit or roster assignment to that panel carries a visible strata-risk warning.',
+        'Recommended action: halt extraction in Panel 4E pending a full roof-bolting density review; treat any third repeat near-miss in the same panel within 14 days as an automatic stop-work trigger going forward.'
+      ]
+    }
+  },
+
+  // ---------------------------------------------------------
+  permitguard: {
+    stageType: 'feed',
+    incident: {
+      title: 'Heavy haulage and light-vehicle permits overlap on the same route',
+      location: 'Opencast Project-II, Manuguru, Telangana (SCCL) — August 2021',
+      stat: '3 killed (2 SCCL workers, 1 contract driver)',
+      summary: 'A high-capacity dumper collided with a Bolero light vehicle inside the mine premises. The two vehicles had been independently authorised to use overlapping haul corridors at the same time — there was no system cross-checking whether a light-vehicle movement permit conflicted with an active heavy-haulage permit on the same stretch of road.'
+    },
+    feedCards: [
+      { id: 'p1', title: 'PTW-4410 — Heavy Haul Route C', tag: 'Dumper fleet, Bench 3 to crusher, 14:00–18:00', date: 'Active', match: false },
+      { id: 'p2', title: 'PTW-4417 — Light Vehicle Movement', tag: 'Bolero, supervisor transfer, Route C', date: 'Requested 14:40', match: false },
+      { id: 'rule', title: 'Mine Traffic Management Plan, Clause 9', tag: 'Heavy and light vehicles require time-separated or physically separated corridors', date: 'Compliance corpus', match: false },
+    ],
+    timeline: [
+      { t: 0, level: 'nominal', matched: [], log: 'PermitGuard: PTW-4410 (heavy haul, Route C) active and within normal parameters.' },
+      { t: 2400, level: 'watch', matched: ['p1'], log: 'PermitGuard: New request PTW-4417 (light vehicle, Route C) submitted for the same corridor.' },
+      { t: 4400, level: 'watch', matched: ['p1', 'p2'], log: 'PermitGuard: Cross-checking PTW-4417 against all active permits on Route C.' },
+      { t: 6400, level: 'alert', matched: ['p1', 'p2', 'rule'], log: 'PermitGuard: CONFLICT DETECTED — PTW-4417 would place a light vehicle on the same corridor as active heavy-haul permit PTW-4410, violating Traffic Management Plan Clause 9.' },
+      { t: 8400, level: 'critical', matched: ['p1', 'p2', 'rule'], log: 'PermitGuard: PTW-4417 BLOCKED pending re-route — dumper fleet currently has 4 vehicles active on Route C with restricted sightlines at the T-junction.' },
+    ],
+    solution: {
+      title: 'Auto-synthesized resolution',
+      points: [
+        'PermitGuard blocked the conflicting light-vehicle permit before it was approved — the exact gap that allowed the Manuguru dumper-Bolero collision to happen.',
+        'The supervisor transfer was automatically re-routed via the designated light-vehicle-only access road, with the new route attached to the permit.',
+        'Both permits were cross-linked in NexusGraph so any future request on Route C is checked against all currently active corridor permits, not just submitted in isolation.',
+        'Recommended action: formally separate heavy-haul and light-vehicle corridors at this junction (per Clause 9) rather than relying on time-of-day rules alone, since shift overruns make time-based separation unreliable.'
+      ]
+    }
+  },
+
+  // ---------------------------------------------------------
+  rapid: {
+    stageType: 'response',
+    incident: {
+      title: 'Night-shift blast triggers an unplanned landslide',
+      location: 'Bharatpur Opencast Mine, Talcher Coalfields, Mahanadi Coalfields Ltd (CIL), Odisha — 23 July 2019, ~11:30 pm',
+      stat: '13 workers trapped; multiple confirmed deaths',
+      summary: 'A controlled explosion during the night shift triggered an unplanned landslide that trapped 13 miners. The mine\u2019s safety committee had raised concerns about the blast plan in a prior meeting, but no corrective action was taken. The rescue response that followed was delayed and uncoordinated, costing critical time.'
+    },
+    responseSteps: [
+      { id: 'detect', label: 'Trigger confirmed', detail: 'Ground-movement sensors + blast log correlation confirm landslide onset near active night-shift crew.' },
+      { id: 'evac', label: 'Evacuation alert', detail: 'Simultaneous alert pushed to all worker wearables, site-wide siren, and control room within seconds of trigger.' },
+      { id: 'team', label: 'Response team mobilised', detail: 'Nearest rescue team auto-notified with exact last-known worker positions from TerraView/wearable data.' },
+      { id: 'evidence', label: 'Evidence preserved', detail: 'Sensor, blast-log and CCTV data 30 minutes before/after the trigger frozen and time-stamped for investigation.' },
+      { id: 'report', label: 'Preliminary report drafted', detail: 'DGMS-format dangerous-occurrence report auto-drafted with timeline, headcount, and affected zone.' },
+    ],
+    timeline: [
+      { t: 0, level: 'nominal', step: -1, log: 'RAPID: Standing by. Night shift in progress, Bharatpur-pattern blast scheduled at 23:00.' },
+      { t: 2200, level: 'alert', step: 0, log: 'RAPID: Ground-movement sensors register sudden downslope shift 4 minutes after blast — pattern consistent with unplanned landslide.' },
+      { t: 4200, level: 'critical', step: 1, log: 'RAPID: EVACUATION ALERT broadcast to all wearables and site sirens — 90 seconds after Bharatpur, this step alone took over 20 minutes.' },
+      { t: 6200, level: 'critical', step: 2, log: 'RAPID: Nearest rescue team dispatched with the last confirmed position of all 13 workers in the affected bench.' },
+      { t: 8200, level: 'critical', step: 3, log: 'RAPID: Sensor and CCTV evidence window frozen for investigators.' },
+      { t: 10200, level: 'watch', step: 4, log: 'RAPID: Preliminary DGMS dangerous-occurrence report drafted — ready for manager review and submission.' },
+    ],
+    solution: {
+      title: 'Auto-synthesized resolution',
+      points: [
+        'RAPID compresses the gap between "ground starts moving" and "rescue team has exact worker locations" from the uncoordinated, multi-hour response seen at Bharatpur down to under ten minutes.',
+        'Because evacuation alerts reach every wearable simultaneously, response no longer depends on word-of-mouth relay across a night shift with reduced supervision.',
+        'The frozen evidence window gives investigators an objective timeline immediately, rather than reconstructing events afterward from memory and partial logs.',
+        'Recommended action: any blast plan flagged by a safety committee (as happened before Bharatpur) should automatically require a documented closure response before the blast is authorised — RAPID logs unresolved committee concerns as a standing pre-blast condition.'
+      ]
+    }
+  },
+
+  // ---------------------------------------------------------
+  complycore: {
+    stageType: 'feed',
+    incident: {
+      title: 'Statutory inspection lapses surface only at the next DGMS audit',
+      location: 'Pattern grounded in nationwide DGMS enforcement data',
+      stat: '39,598 violation letters issued by DGMS in a single year; penalties up to ₹1 lakh per violation under Section 72, Mines Act 1952',
+      summary: 'DGMS inspections routinely uncover overdue safety inspections, missing rescue-team rosters, and unsubmitted statistical returns — violations that existed for weeks or months before being caught, because compliance status was only checked at inspection time rather than continuously.'
+    },
+    feedCards: [
+      { id: 'c1', title: 'Mandatory quarterly strata inspection', tag: 'Due 6 days ago — not yet logged', date: 'Overdue', match: false },
+      { id: 'c2', title: 'Mine Rescue Station roster', tag: 'Last updated 94 days ago', date: 'Stale', match: false },
+      { id: 'c3', title: 'Monthly statistical return to DGMS', tag: 'Submission window closes in 2 days', date: 'At risk', match: false },
+      { id: 'reg', title: 'Mines Act 1952, Section 72', tag: 'Non-compliance penalty up to \u20b91 lakh per violation + cessation order', date: 'Compliance corpus', match: false },
+    ],
+    timeline: [
+      { t: 0, level: 'nominal', matched: [], log: 'ComplyCore: Daily statutory-compliance sweep started across all registers.' },
+      { t: 2200, level: 'watch', matched: ['c1'], log: 'ComplyCore: Quarterly strata inspection is 6 days overdue — no record found in the inspection log.' },
+      { t: 4200, level: 'watch', matched: ['c1', 'c2'], log: 'ComplyCore: Mine Rescue Station roster has not been updated in 94 days, exceeding the standard refresh interval.' },
+      { t: 6200, level: 'alert', matched: ['c1', 'c2', 'c3'], log: 'ComplyCore: Monthly statistical return to DGMS is due in 2 days and has not been started.' },
+      { t: 8200, level: 'critical', matched: ['c1', 'c2', 'c3', 'reg'], log: 'ComplyCore: Combined exposure under Mines Act Section 72 — three concurrent lapses, cumulative penalty exposure and audit risk now high.' },
+    ],
+    solution: {
+      title: 'Auto-synthesized resolution',
+      points: [
+        'ComplyCore surfaced all three lapses on the same day they became overdue, instead of waiting for the next DGMS inspection to discover them retroactively.',
+        'A corrective-action workflow was auto-assigned to the safety officer for each item, with the exact regulatory clause and penalty exposure attached.',
+        'The Mine Rescue Station roster gap was escalated separately since an out-of-date rescue roster directly undermines RAPID\u2019s emergency response capability.',
+        'Recommended action: treat continuous compliance scanning as a standing control rather than a pre-audit checklist exercise — most of DGMS\u2019s ~39,000 annual violation letters are for lapses that existed for weeks before being detected manually.'
+      ]
+    }
+  },
+
+  // ---------------------------------------------------------
+  pulseguard: {
+    stageType: 'worker',
+    incident: {
+      title: 'Reduced alertness during a night shift after a recent blast',
+      location: 'Risk pattern grounded in the Bharatpur night-shift landslide (Talcher Coalfields, Odisha, 23 July 2019, ~11:30 pm) and Indian case-control evidence linking shift timing to injury odds',
+      stat: 'International and Indian studies consistently identify the night shift as the highest-risk window for mining injuries',
+      summary: 'The Bharatpur incident occurred on a night shift, after a blast, with a reduced-supervision crew. Globally and in India, fatigue and reduced alertness during night shifts are statistically linked to higher accident rates — but fatigue itself is rarely monitored directly; it is only inferred after an incident.'
+    },
+    workersList: [
+      { id: 'W-2210', name: 'Drill operator — Bench 3', metric: 'EEG fatigue index', val: 32, unit: '%', warn: 55, crit: 75 },
+      { id: 'W-2231', name: 'Blast crew lead', metric: 'Heart rate variability', val: 28, unit: '% drop', warn: 40, crit: 60 },
+      { id: 'W-2244', name: 'Haul operator — Route C', metric: 'Reaction-time delay', val: 0.18, unit: 's', warn: 0.35, crit: 0.5 },
+    ],
+    timeline: [
+      { t: 0, level: 'nominal', vals: { 'W-2210': 32, 'W-2231': 28, 'W-2244': 0.18 }, log: 'PulseGuard: Night shift began 11:00 pm. Crew vitals nominal at shift start.' },
+      { t: 2200, level: 'watch', vals: { 'W-2210': 48, 'W-2231': 35, 'W-2244': 0.24 }, log: 'PulseGuard: Drill operator W-2210 fatigue index rising 3 hours into shift, post-blast.' },
+      { t: 4200, level: 'watch', vals: { 'W-2210': 58, 'W-2231': 44, 'W-2244': 0.31 }, log: 'PulseGuard: Blast crew lead W-2231 showing reduced heart-rate variability, a recognised fatigue marker.' },
+      { t: 6200, level: 'alert', vals: { 'W-2210': 68, 'W-2231': 52, 'W-2244': 0.39 }, log: 'PulseGuard: ALERT — three crew members on this bench now show converging fatigue signatures during the same post-blast window that preceded Bharatpur.' },
+      { t: 8200, level: 'critical', vals: { 'W-2210': 77, 'W-2231': 61, 'W-2244': 0.46 }, log: 'PulseGuard: CRITICAL — haul operator reaction-time delay now within range associated with elevated collision risk on Route C.' },
+    ],
+    solution: {
+      title: 'Auto-synthesized resolution',
+      points: [
+        'PulseGuard recommended an immediate micro-break and rotation for the three flagged crew members rather than waiting for a visible mistake.',
+        'The haul operator showing reaction-time delay was temporarily reassigned away from active haul corridors, directly reducing HaulSafe-relevant collision risk.',
+        'The post-blast fatigue spike was logged against this bench and shift pattern, building a dataset to support future shift-design changes.',
+        'Recommended action: treat the post-blast / night-shift window as a standing high-fatigue period requiring mandatory rest checkpoints, rather than relying on supervisors to notice tiredness informally — the gap that went unaddressed before Bharatpur.'
+      ]
+    }
+  },
+
+  // ---------------------------------------------------------
+  twinsight: {
+    stageType: 'gauge',
+    incident: {
+      title: 'Undetected conveyor wear leads to a belt fire',
+      location: 'Deepika Mine, Korba, Chhattisgarh — 20 June 2020',
+      stat: 'Around 200 metres of conveyor belt burned; one of three lines at an 80,000-tonne/day mine',
+      summary: 'A conveyor belt fire ignited suddenly. Press investigation confirmed the belt had not undergone regular cleaning or maintenance, and many of its support rollers were broken. The mine attempted to keep the incident quiet before it became public. No predictive model existed to flag the degrading roller condition before ignition.'
+    },
+    gauges: [
+      { key: 'temp', label: 'Roller bearing temp — Belt 2', unit: '°C', min: 20, max: 120, base: 38, warn: 70, crit: 95 },
+      { key: 'vib', label: 'Belt vibration amplitude', unit: 'mm/s', min: 0, max: 20, base: 3, warn: 9, crit: 14 },
+      { key: 'load', label: 'Throughput load', unit: 't/h', min: 0, max: 1200, base: 850, warn: 1000, crit: 1150 },
+    ],
+    timeline: [
+      { t: 0, level: 'nominal', readouts: { temp: 38, vib: 3, load: 850 }, log: 'TwinSight: Digital twin of Belt 2 nominal — roller bearings within design temperature.' },
+      { t: 2200, level: 'nominal', readouts: { temp: 52, vib: 5, load: 910 }, log: 'TwinSight: Bearing temperature drifting up under normal load increase — not yet anomalous alone.' },
+      { t: 4200, level: 'watch', readouts: { temp: 68, vib: 8, load: 960 }, log: 'TwinSight: Vibration signature now diverging from the digital twin\u2019s predicted curve for this load — consistent with a roller approaching failure.' },
+      { t: 6200, level: 'alert', readouts: { temp: 82, vib: 11, load: 1010 }, log: 'TwinSight: GenAI query \u201cwhat happens if Belt 2 keeps running 2 more hours?\u201d returns: high probability of frictional ignition at current bearing temperature trend.' },
+      { t: 8200, level: 'critical', readouts: { temp: 97, vib: 15, load: 1040 }, log: 'TwinSight: CRITICAL — bearing temperature has crossed the ignition-risk threshold identified in the Korba incident profile.' },
+    ],
+    solution: {
+      title: 'Auto-synthesized resolution',
+      points: [
+        'TwinSight recommended an automatic load shift of Belt 2\u2019s output to Belt 1 and Belt 3, the same workaround Deepika Mine used manually after its fire — but here it happens before ignition, not after.',
+        'A maintenance work order for the specific roller assembly was generated automatically, including the predicted failure point identified by the digital twin.',
+        'The natural-language query log ("what happens if Belt 2 keeps running") is preserved so engineers can see exactly what was asked and what TwinSight predicted, supporting non-technical decision-makers.',
+        'Recommended action: schedule roller and bearing replacement during the next planned downtime window, and add bearing-temperature drift rate (not just absolute temperature) as a standing predictive trigger across all conveyor lines.'
+      ]
+    }
+  },
+
+  // ---------------------------------------------------------
+  haulsafe: {
+    stageType: 'zone',
+    incident: {
+      title: 'Heavy dumper collides with a light vehicle on a shared haul road',
+      location: 'Opencast Project-II, Manuguru, Telangana (SCCL) — August 2021',
+      stat: '3 killed (2 SCCL workers, 1 contract driver); transportation equipment causes 31% of all Indian mine accidents',
+      summary: 'A high-capacity dumper rammed into a Bolero light vehicle on mine premises. Operator visibility, haul-road design, and the absence of any automatic proximity warning between heavy and light vehicles are recurring causes across Indian opencast mine transport accidents.'
+    },
+    zones: [
+      { id: 'routeC', label: 'Haul Route C — Active Corridor', x: 10, y: 60, w: 290, h: 50, risk: 'ok' },
+      { id: 'junction', label: 'T-Junction (restricted sightline)', x: 230, y: 10, w: 70, h: 40, risk: 'ok' },
+      { id: 'crusher', label: 'Crusher Approach', x: 10, y: 10, w: 200, h: 40, risk: 'ok' },
+    ],
+    movers: [
+      { id: 'dumper1', type: 'fleet', x: 30, y: 75 },
+      { id: 'dumper2', type: 'fleet', x: 250, y: 30 },
+      { id: 'lightveh', type: 'worker', x: 280, y: 80 },
+    ],
+    timeline: [
+      { t: 0, level: 'nominal', zoneRisk: { routeC: 'ok', junction: 'ok', crusher: 'ok' }, moverPos: { dumper1: [30, 75], dumper2: [250, 30], lightveh: [280, 80] }, log: 'HaulSafe: Tracking 2 dumpers and 1 light vehicle via GPS/LiDAR on Route C.' },
+      { t: 2200, level: 'nominal', zoneRisk: { routeC: 'ok', junction: 'ok', crusher: 'ok' }, moverPos: { dumper1: [90, 78], dumper2: [240, 45], lightveh: [240, 85] }, log: 'HaulSafe: Light vehicle approaching the T-junction from the stockpile ramp.' },
+      { t: 4200, level: 'watch', zoneRisk: { routeC: 'watch', junction: 'watch', crusher: 'ok' }, moverPos: { dumper1: [150, 78], dumper2: [220, 55], lightveh: [205, 80] }, log: 'HaulSafe: Light vehicle entering the restricted-sightline T-junction zone as Dumper 1 approaches on Route C.' },
+      { t: 6200, level: 'alert', zoneRisk: { routeC: 'alert', junction: 'critical', crusher: 'ok' }, moverPos: { dumper1: [190, 78], dumper2: [205, 60], lightveh: [195, 78] }, log: 'HaulSafe: PROXIMITY ALERT — closing distance between Dumper 1 and the light vehicle has fallen below the dynamic safe-following threshold.' },
+      { t: 8200, level: 'critical', zoneRisk: { routeC: 'critical', junction: 'critical', crusher: 'ok' }, moverPos: { dumper1: [200, 78], dumper2: [200, 62], lightveh: [200, 79] }, log: 'HaulSafe: CRITICAL — exclusion-zone breach at the T-junction. Auto-braking signal issued to Dumper 1.' },
+    ],
+    solution: {
+      title: 'Auto-synthesized resolution',
+      points: [
+        'HaulSafe issued an automatic slow-down/brake signal directly to Dumper 1\u2019s control system the moment the light vehicle entered the exclusion zone — the missing layer of protection at Manuguru.',
+        'The light vehicle driver received a simultaneous in-cab proximity alert, restoring two-way awareness instead of relying on the dumper operator\u2019s sightline alone.',
+        'The T-junction was permanently flagged as a restricted-sightline zone in NexusGraph, lowering the proximity threshold for all future vehicle pairings at that location.',
+        'Recommended action: install dedicated light-vehicle bypass lanes at this junction per accident-analysis literature, since technology-based proximity warning should supplement — not replace — physical separation of heavy and light vehicle traffic.'
+      ]
+    }
+  },
+
+};
+
+</script>
+<script>
+// ============================================================
+// AGENT FULL-SCREEN VIEW ENGINE
+// Renders a real-incident brief, an auto-playing live simulation
+// specific to the agent's domain, and an auto-synthesized solution.
+// ============================================================
+
+(function () {
+
+  let currentAgentId = null;
+  let playTimers = [];
+
+  function clearTimers() {
+    playTimers.forEach(t => clearTimeout(t));
+    playTimers = [];
+  }
+
+  function levelColor(level) {
+    return { nominal: 'var(--teal)', watch: 'var(--amber)', alert: 'var(--red)', critical: 'var(--red)' }[level] || 'var(--teal)';
+  }
+  function levelLabel(level) {
+    return { nominal: 'NOMINAL', watch: 'WATCH', alert: 'ALERT', critical: 'CRITICAL' }[level] || 'NOMINAL';
+  }
+
+  // ---------------- ENTRY POINT ----------------
+  window.openAgentFullView = function (agentId) {
+    const agentMeta = window.AGENTS.find(a => a.id === agentId);
+    const caseData = AGENT_CASES[agentId];
+    if (!agentMeta || !caseData) return;
+    currentAgentId = agentId;
+
+    document.getElementById('overlay').classList.remove('show');
+
+    const root = document.getElementById('agentFullView');
+    root.innerHTML = buildFullViewHTML(agentMeta, caseData);
+    root.classList.add('show');
+    document.body.style.overflow = 'hidden';
+
+    document.getElementById('avBackBtn').addEventListener('click', closeAgentFullView);
+    document.getElementById('avReplayBtn').addEventListener('click', () => playSequence(agentMeta, caseData));
+
+    renderStage(caseData, caseData.timeline[0]);
+    playSequence(agentMeta, caseData);
+  };
+
+  window.closeAgentFullView = function () {
+    clearTimers();
+    document.getElementById('agentFullView').classList.remove('show');
+    document.body.style.overflow = '';
+  };
+
+  function closeAgentFullView() { window.closeAgentFullView(); }
+
+  // ---------------- HTML SHELL ----------------
+  function buildFullViewHTML(agentMeta, caseData) {
+    return `
+      <div class="av-topbar">
+        <button class="av-back" id="avBackBtn">&larr; Back to console</button>
+        <div class="av-agent-id">
+          <span class="av-codename">${agentMeta.code}</span>
+          <span class="av-name">${agentMeta.name}</span>
+        </div>
+        <div class="av-live-badge" id="avLiveBadge"><span class="dot"></span>SIMULATION RUNNING</div>
+      </div>
+
+      <div class="av-body">
+        <div class="av-incident-card">
+          <div class="av-incident-label">REAL-WORLD INCIDENT THIS AGENT IS MODELED TO PREVENT</div>
+          <div class="av-incident-title">${caseData.incident.title}</div>
+          <div class="av-incident-meta">${caseData.incident.location}</div>
+          <div class="av-incident-stat">${caseData.incident.stat}</div>
+          <div class="av-incident-summary">${caseData.incident.summary}</div>
+        </div>
+
+        <div class="av-sim-row">
+          <div class="av-sim-panel">
+            <div class="av-sim-head">
+              <span>Live simulation — ${agentMeta.name}</span>
+              <span class="av-risk-badge" id="avRiskBadge">NOMINAL</span>
+            </div>
+            <div class="av-stage" id="avStage"></div>
+          </div>
+
+          <div class="av-log-panel">
+            <div class="av-sim-head"><span>Alert escalation log</span></div>
+            <div class="av-log-list" id="avLogList"></div>
+          </div>
+        </div>
+
+        <div class="av-solution-card" id="avSolutionCard">
+          <div class="av-solution-head">
+            <span class="av-solution-icon">&#10003;</span>
+            <span id="avSolutionTitle">Auto-synthesized resolution</span>
+          </div>
+          <div class="av-solution-sub">Generated after the problem was fully detected and correlated — shown last, as it would appear to a safety officer.</div>
+          <ul class="av-solution-list" id="avSolutionList"></ul>
+        </div>
+
+        <div class="av-replay-row">
+          <button class="av-replay-btn" id="avReplayBtn">&#8635; Replay simulation</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ---------------- STAGE RENDERERS ----------------
+  function renderStage(caseData, frame) {
+    const stage = document.getElementById('avStage');
+    if (!stage) return;
+    if (caseData.stageType === 'gauge') stage.innerHTML = gaugeStageHTML(caseData, frame);
+    else if (caseData.stageType === 'zone') stage.innerHTML = zoneStageHTML(caseData, frame);
+    else if (caseData.stageType === 'feed') stage.innerHTML = feedStageHTML(caseData, frame);
+    else if (caseData.stageType === 'worker') stage.innerHTML = workerStageHTML(caseData, frame);
+    else if (caseData.stageType === 'response') stage.innerHTML = responseStageHTML(caseData, frame);
+  }
+
+  function pct(val, min, max) { return Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)); }
+
+  function gaugeLevelForVal(g, val) {
+    if (g.inverse) {
+      if (val <= g.crit) return 'critical';
+      if (val <= g.warn) return 'watch';
+      return 'nominal';
+    }
+    if (val >= g.crit) return 'critical';
+    if (val >= g.warn) return 'watch';
+    return 'nominal';
+  }
+
+  function gaugeStageHTML(caseData, frame) {
+    const readouts = frame.readouts || {};
+    return `<div class="stage-gauges">` + caseData.gauges.map(g => {
+      const val = readouts[g.key] !== undefined ? readouts[g.key] : g.base;
+      const lvl = gaugeLevelForVal(g, val);
+      const p = pct(val, g.min, g.max);
+      return `
+        <div class="gauge-card gauge-${lvl}">
+          <div class="gauge-label">${g.label}</div>
+          <div class="gauge-val">${val}<span class="gauge-unit">${g.unit}</span></div>
+          <div class="gauge-bar"><div class="gauge-bar-fill gauge-fill-${lvl}" style="width:${p}%"></div></div>
+          <div class="gauge-thresh">warn ${g.warn}${g.unit} &middot; crit ${g.crit}${g.unit}</div>
+        </div>`;
+    }).join('') + `</div>`;
+  }
+
+  function zoneStageHTML(caseData, frame) {
+    const zoneRisk = frame.zoneRisk || {};
+    const moverPos = frame.moverPos || null;
+    let html = `<div class="stage-zonemap">`;
+    caseData.zones.forEach(z => {
+      const risk = zoneRisk[z.id] || 'ok';
+      html += `<div class="zonemap-zone zone-${risk}" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px;">${z.label}</div>`;
+    });
+    if (moverPos) {
+      caseData.movers.forEach(m => {
+        const pos = moverPos[m.id] || [m.x, m.y];
+        const cls = m.type === 'fleet' ? 'mover-fleet' : 'mover-worker';
+        html += `<div class="zonemap-mover ${cls}" style="left:${pos[0]}px;top:${pos[1]}px;"></div>`;
+      });
+    } else if (caseData.workers) {
+      caseData.workers.forEach(p => {
+        html += `<div class="zonemap-mover mover-worker" style="left:${p[0]}px;top:${p[1]}px;"></div>`;
+      });
+    }
+    html += `</div>`;
+    return html;
+  }
+
+  function feedStageHTML(caseData, frame) {
+    const matched = frame.matched || [];
+    return `<div class="stage-feed">` + caseData.feedCards.map(c => {
+      const isMatched = matched.includes(c.id);
+      return `
+        <div class="feed-card ${isMatched ? 'feed-matched' : ''}">
+          <div class="feed-card-title">${c.title} ${isMatched ? '<span class=\"feed-check\">&#10003; linked</span>' : ''}</div>
+          <div class="feed-card-tag">${c.tag}</div>
+          <div class="feed-card-date">${c.date}</div>
+        </div>`;
+    }).join('') + `</div>`;
+  }
+
+  function workerStageHTML(caseData, frame) {
+    const vals = frame.vals || {};
+    return `<div class="stage-workers">` + caseData.workersList.map(w => {
+      const val = vals[w.id] !== undefined ? vals[w.id] : w.val;
+      const lvl = val >= w.crit ? 'critical' : (val >= w.warn ? 'watch' : 'nominal');
+      const p = pct(val, 0, w.crit * 1.3);
+      return `
+        <div class="worker-card worker-${lvl}">
+          <div class="worker-card-top">
+            <div><div class="worker-card-name">${w.name}</div><div class="worker-card-id">${w.id} &middot; ${w.metric}</div></div>
+            <div class="worker-card-val">${val}${w.unit}</div>
+          </div>
+          <div class="gauge-bar"><div class="gauge-bar-fill gauge-fill-${lvl}" style="width:${p}%"></div></div>
+        </div>`;
+    }).join('') + `</div>`;
+  }
+
+  function responseStageHTML(caseData, frame) {
+    const activeStep = frame.step !== undefined ? frame.step : -1;
+    return `<div class="stage-response">` + caseData.responseSteps.map((s, i) => {
+      const state = i < activeStep ? 'done' : (i === activeStep ? 'active' : 'pending');
+      return `
+        <div class="response-step response-${state}">
+          <div class="response-step-num">${i < activeStep ? '&#10003;' : (i + 1)}</div>
+          <div class="response-step-body">
+            <div class="response-step-label">${s.label}</div>
+            <div class="response-step-detail">${s.detail}</div>
+          </div>
+        </div>`;
+    }).join('') + `</div>`;
+  }
+
+  // ---------------- PLAYBACK ----------------
+  function playSequence(agentMeta, caseData) {
+    clearTimers();
+    document.getElementById('avLogList').innerHTML = '';
+    document.getElementById('avSolutionCard').classList.remove('show');
+    document.getElementById('avLiveBadge').classList.remove('done');
+    document.getElementById('avLiveBadge').innerHTML = '<span class="dot"></span>SIMULATION RUNNING';
+
+    caseData.timeline.forEach((frame, idx) => {
+      const timer = setTimeout(() => {
+        renderStage(caseData, frame);
+        updateRiskBadge(frame.level);
+        appendAvLog(frame.level, frame.log);
+
+        if (idx === caseData.timeline.length - 1) {
+          const finalTimer = setTimeout(() => showSolution(caseData), 1400);
+          playTimers.push(finalTimer);
+        }
+      }, frame.t);
+      playTimers.push(timer);
+    });
+  }
+
+  function updateRiskBadge(level) {
+    const badge = document.getElementById('avRiskBadge');
+    if (!badge) return;
+    badge.textContent = levelLabel(level);
+    badge.style.color = levelColor(level);
+    badge.style.borderColor = levelColor(level);
+  }
+
+  function appendAvLog(level, text) {
+    const list = document.getElementById('avLogList');
+    if (!list) return;
+    const time = new Date().toLocaleTimeString('en-IN', { hour12: false });
+    const tagClass = level === 'critical' || level === 'alert' ? 'crit' : (level === 'watch' ? 'warn' : 'info');
+    const row = document.createElement('div');
+    row.className = 'log-row';
+    row.innerHTML = `<div class="log-time">${time}</div><div class="log-tag ${tagClass}">${levelLabel(level)}</div><div class="log-text">${text}</div>`;
+    list.prepend(row);
+  }
+
+  function showSolution(caseData) {
+    const badge = document.getElementById('avLiveBadge');
+    badge.classList.add('done');
+    badge.innerHTML = '<span class="dot"></span>SEQUENCE COMPLETE';
+
+    document.getElementById('avSolutionTitle').textContent = caseData.solution.title;
+    document.getElementById('avSolutionList').innerHTML = caseData.solution.points.map(p => `<li>${p}</li>`).join('');
+    document.getElementById('avSolutionCard').classList.add('show');
+    document.getElementById('avSolutionCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+})();
+
+</script>
+</body>
+</html>
